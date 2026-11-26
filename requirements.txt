@@ -1,0 +1,16 @@
+# Core analysis + app
+yfinance>=1.8
+pandas>=3.1
+numpy>=2.5
+scikit-learn>=1.9
+plotly>=7.2
+streamlit>=1.67
+# Notebook charts
+matplotlib>=3.11
+seaborn>=0.13
+# Run the notebook from the command line (optional) and build the PDFs
+nbconvert>=7.17
+ipykernel>=7.4
+fpdf2>=2.9
+# Optional AI summary in the app (only used if ANTHROPIC_API_KEY is set)
+anthropic>=2.14

@@ -1,0 +1,70 @@
+# Korea vs US tech since COVID: what would a 5-year portfolio have done?
+
+**Team 6, Python Panthers**: Qodiriy Aqlliev, Diyorbek Davlatov, Saidakhror Saidkamolov
+Programming for Business Analytics (400244-001). Project: *Build and Track a Portfolio: Stock Market Dashboard*.
+
+We compare Korean tech (Samsung Electronics, SK Hynix, Naver) with US tech (Apple, Nvidia, Microsoft). KB Financial, JPMorgan Chase and Exxon Mobil add sector diversification. That's 9 stocks, 3 sectors and 2 markets, measured against the S&P 500 and KOSPI using 5 years of daily data from Yahoo Finance.
+
+## How to run
+
+You need Python 3.10 or newer.
+
+```bash
+# 1. install the libraries (a virtual environment is recommended)
+python -m venv .venv
+.venv\Scripts\activate          # Windows   (macOS/Linux: source .venv/bin/activate)
+pip install -r requirements.txt
+
+# 2. open the dashboard
+streamlit run app/streamlit_app.py
+
+# 3. the analysis notebook: open notebook/analysis.ipynb in Jupyter / VS Code and "Run All"
+#    or run it from the command line:
+jupyter nbconvert --to notebook --execute --inplace notebook/analysis.ipynb
+
+# 4. rebuild report.pdf and slides.pdf (after running the notebook, which saves the charts)
+python build_docs.py
+```
+
+**Data.** `data/prices.csv` is already included, so everything works offline. To download fresh prices, set `REFRESH = True` in the notebook, or run `python -c "import analysis; analysis.download()"`. If the download fails, the code falls back to the CSV automatically.
+
+**Google Colab.** Upload `notebook/analysis.ipynb`, `analysis.py` and `data/prices.csv` (keep the `data/` folder), then Run All.
+
+**Deploy (optional).** Push the repo to GitHub, then create an app on [Streamlit Community Cloud](https://streamlit.io/cloud) with main file `app/streamlit_app.py`.
+
+**Optional AI summary.** Set the environment variable `ANTHROPIC_API_KEY` and the app shows a button that asks Claude for a plain-language risk summary. Without the key, the app works exactly the same and just hides that button.
+
+## What's in the repo
+
+| File | What it does |
+|---|---|
+| `analysis.py` | All shared functions: download with CSV fallback, cleaning (with log), returns, volatility, **our own `max_drawdown()`**, **beta via `LinearRegression`**, portfolio weights, Sharpe, findings and recommendations |
+| `notebook/analysis.ipynb` | Business question, data loading, cleaning, analysis (Q1-Q5 + beta), 15 charts, recommendations, conclusions |
+| `app/streamlit_app.py` | Portfolio Dashboard: stocks, benchmark, date range, weighting rule, custom weights, beta mode, KPI cards, CSV download |
+| `build_docs.py` | Builds `report/report.pdf` and `slides/slides.pdf` with numbers computed from the data |
+| `data/prices.csv` | Cached daily adjusted close prices (232 KB) |
+| `report/` | `report.md`, `report.pdf` (5 pages), `figures/` (charts saved by the notebook) |
+| `slides/` | `slides.md` (outline), `slides.pdf` (12 slides) |
+| `ai_log.md` | AI-use log **template**, to be filled in by the team |
+| `contribution_sheet.md` | Contribution sheet, **unsigned** |
+
+## Assumptions
+
+- Risk-free rate **3%** per year (for the Sharpe ratio)
+- **252** trading days per year (for annualising)
+- Returns in **local currency** (KRW for .KS stocks, USD for US stocks), no FX conversion
+- Daily rebalancing to the target weights, no fees or taxes
+- Beta: Korean stocks against **KOSPI** and US stocks against the **S&P 500**. The markets trade at different hours, so same-day comparisons across them understate beta.
+
+## Checklist against the brief
+
+- 9 stocks (6-10), 3 sectors, 4 Korean `.KS` stocks, 2 benchmarks, 5 years of daily data, CSV fallback
+- 8 logged cleaning steps (step, reason, rows before, rows after) and an outlier review
+- Q1-Q4 answered, plus Q5 (60-day rolling volatility, events checked against the data)
+- 15 charts across 7+ types (line, bar, box, histogram, heatmap, drawdown area, scatter with regression) and 2 interactive Plotly charts in the notebook
+- `melt` + `merge`, `pivot_table`, `resample`, `rolling`, and our own max drawdown function
+- Beta by linear regression with an 80/20 train/test check
+- 4 recommendations, each tied to a number
+- Stretch goals: 50/200-day moving averages, inverse-volatility weights, optional LLM summary
+
+*Educational analysis of historical data, not investment advice.*

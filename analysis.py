@@ -1,0 +1,454 @@
+"""
+analysis.py - shared functions for Team 6 (Python Panthers)
+Project: "Korea vs US tech since COVID: what would a 5-year portfolio have done?"
+
+The notebook, the Streamlit app and the report script all import this file,
+so every number is computed in exactly one place.
+
+Pipeline:  download (or load CSV)  ->  clean (with a log)  ->  returns
+           ->  volatility / drawdown / beta / portfolio metrics
+"""
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from sklearn.linear_model import LinearRegression
+
+# ---------------------------------------------------------------------------
+# Settings and assumptions (also stated in the notebook, app and report)
+# ---------------------------------------------------------------------------
+DATA = Path(__file__).parent / "data" / "prices.csv"
+TRADING_DAYS = 252      # trading days per year, used to annualise
+RISK_FREE = 0.03        # assumed annual risk-free rate (3%) for the Sharpe ratio
+OUTLIER_LIMIT = 0.25    # a daily move bigger than +/-25% gets flagged in cleaning
+YEARS = 5               # length of history we download
+
+# The stock universe lives in ONE dict. Swap tickers here and everything else follows.
+# ticker -> (company name, sector, market)
+STOCKS = {
+    "005930.KS": ("Samsung Electronics", "Tech", "KR"),
+    "000660.KS": ("SK Hynix", "Tech", "KR"),
+    "035420.KS": ("Naver", "Tech", "KR"),
+    "105560.KS": ("KB Financial", "Finance", "KR"),
+    "AAPL": ("Apple", "Tech", "US"),
+    "NVDA": ("Nvidia", "Tech", "US"),
+    "MSFT": ("Microsoft", "Tech", "US"),
+    "JPM": ("JPMorgan Chase", "Finance", "US"),
+    "XOM": ("Exxon Mobil", "Energy", "US"),
+}
+BENCHMARKS = {"^GSPC": "S&P 500", "^KS11": "KOSPI"}
+
+
+def name(ticker):
+    """Readable name for a ticker, e.g. 'AAPL' -> 'Apple'."""
+    if ticker in STOCKS:
+        return STOCKS[ticker][0]
+    return BENCHMARKS.get(ticker, ticker)
+
+
+def sector_table():
+    """Small lookup table (ticker, name, sector, market). Used for merges."""
+    rows = [(t, n, s, m) for t, (n, s, m) in STOCKS.items()]
+    return pd.DataFrame(rows, columns=["ticker", "name", "sector", "market"])
+
+
+def home_benchmark(ticker):
+    """Korean stocks are compared with KOSPI, US stocks with the S&P 500.
+    The two markets trade in different time zones, so a Korean stock cannot react
+    to a US move on the same calendar date (it reacts the next morning)."""
+    return "^KS11" if ticker.endswith(".KS") else "^GSPC"
+
+
+# ---------------------------------------------------------------------------
+# 1. Data: download with CSV fallback
+# ---------------------------------------------------------------------------
+def download(path=DATA, years=YEARS):
+    """Download daily adjusted close prices from Yahoo Finance and save them to CSV.
+    If the download fails (no internet, Yahoo down), we fall back to the saved CSV."""
+    import yfinance as yf  # imported here so the app still runs if yfinance breaks
+
+    tickers = list(STOCKS) + list(BENCHMARKS)
+    try:
+        px = yf.download(tickers, period=f"{years}y", auto_adjust=True, progress=False)["Close"]
+        if px.dropna(how="all").empty:
+            raise RuntimeError("download returned no data")
+        path.parent.mkdir(exist_ok=True)
+        px.to_csv(path)
+        print(f"Downloaded {px.shape[0]} rows x {px.shape[1]} tickers -> {path}")
+    except Exception as e:
+        print("Download failed, using saved CSV instead:", e)
+    return load(path)
+
+
+def load(path=DATA):
+    """Read the saved CSV (dates as the index)."""
+    return pd.read_csv(path, index_col=0, parse_dates=True)
+
+
+def get_prices(refresh=False):
+    """Raw prices: download if asked to (or if no CSV exists yet), otherwise read the CSV."""
+    if refresh or not DATA.exists():
+        return download()
+    return load()
+
+
+# ---------------------------------------------------------------------------
+# 2. Cleaning, with a log table (step, reason, rows before, rows after)
+# ---------------------------------------------------------------------------
+def clean(px):
+    """Clean the raw price table. Returns (clean prices, log DataFrame, outlier table)."""
+    log = []
+
+    def step(name, reason, before, after):
+        log.append({"step": name, "reason": reason, "rows before": before, "rows after": after})
+
+    # Step 1: make sure the index is a proper, sorted DatetimeIndex and prices are numbers
+    n = len(px)
+    px = px.copy()
+    px.index = pd.to_datetime(px.index)
+    px = px.sort_index().apply(pd.to_numeric, errors="coerce")
+    step("Fix dtypes and sort by date", "CSV stores text; we need dates and float prices in order", n, len(px))
+
+    # Step 2: remove duplicate dates (keep the last value we received)
+    n = len(px)
+    px = px[~px.index.duplicated(keep="last")]
+    step("Remove duplicate dates", "a date appearing twice would double-count a return", n, len(px))
+
+    # Step 3: zero or negative prices are impossible -> treat them as missing
+    n = len(px)
+    bad = int((px <= 0).sum().sum())
+    px = px.mask(px <= 0)
+    step(f"Zero/negative prices -> NaN ({bad} cells)", "a price can never be <= 0, so it is a data error", n, len(px))
+
+    # Step 4: drop rows where every ticker is empty
+    n = len(px)
+    px = px.dropna(how="all")
+    step("Drop rows with no prices at all", "dates with no trading anywhere carry no information", n, len(px))
+
+    # Step 5: drop the most recent row if it is incomplete (today's market still open)
+    n = len(px)
+    while len(px) and px.iloc[-1].isna().any():
+        px = px.iloc[:-1]
+    step("Drop incomplete last row(s)", "the latest day was missing US prices (market not closed yet)", n, len(px))
+
+    # Step 6: align the Korean and US calendars by forward-filling short gaps
+    n = len(px)
+    gaps = int(px.isna().sum().sum())
+    px = px.ffill(limit=3)
+    step(f"Forward-fill gaps of <=3 days ({gaps} cells)",
+         "KR and US holidays differ; a closed market keeps its last price", n, len(px))
+
+    # Step 7: drop anything still missing (e.g. the very first rows)
+    n = len(px)
+    px = px.dropna()
+    step("Drop remaining NaN rows", "every return needs a price for all tickers on both days", n, len(px))
+
+    # Step 8: flag outlier daily moves (> 25%) and decide: keep or drop
+    r = px.pct_change()
+    big = r.stack().dropna()                       # long list of (date, ticker) -> return
+    flags = big[big.abs() > OUTLIER_LIMIT].reset_index()
+    flags.columns = ["date", "ticker", "daily return"]
+    if len(flags):
+        # If the home index moved strongly the same day, it was a real market-wide event -> keep
+        flags["home index move"] = [r.loc[d, home_benchmark(t)] if t in STOCKS else np.nan
+                                    for d, t in zip(flags["date"], flags["ticker"])]
+        flags["decision"] = np.where(flags["home index move"].abs() > 0.03,
+                                     "keep: home index also moved >3% that day (market-wide event)",
+                                     "keep, but verify: stock-specific move")
+    n = len(px)
+    step(f"Flag daily moves > {OUTLIER_LIMIT:.0%} ({len(flags)} found)",
+         "could be data errors; the home index moved strongly the same day, so we keep them", n, len(px))
+
+    return px, pd.DataFrame(log), flags
+
+
+# ---------------------------------------------------------------------------
+# 3. Returns and reshaping
+# ---------------------------------------------------------------------------
+def daily_returns(px):
+    """Daily percentage change: (today / yesterday) - 1."""
+    return px.pct_change().dropna()
+
+
+def growth_of(r, start=1.0):
+    """Value of `start` invested at the beginning, compounding the daily returns."""
+    return start * (1 + r).cumprod()
+
+
+def cumulative_return(px):
+    """Total return since the first day, as a time series (0.5 = +50%)."""
+    return px / px.iloc[0] - 1
+
+
+def to_long(px):
+    """Reshape wide prices (one column per ticker) to long format with melt,
+    then merge the sector table so every row knows its sector and market."""
+    long = px.reset_index().melt(id_vars=px.index.name or "index", var_name="ticker", value_name="price")
+    long = long.rename(columns={px.index.name or "index": "date"})
+    return long.merge(sector_table(), on="ticker", how="left")
+
+
+def monthly_returns(px):
+    """Time-based analysis: resample daily prices to month-end, then % change."""
+    return px.resample("ME").last().pct_change().dropna()
+
+
+# ---------------------------------------------------------------------------
+# 4. Risk measures
+# ---------------------------------------------------------------------------
+def annual_return(r):
+    """Compound annual growth rate (CAGR) from daily returns."""
+    years = len(r) / TRADING_DAYS
+    return (1 + r).prod() ** (1 / years) - 1
+
+
+def annual_vol(r):
+    """Annualised volatility = daily standard deviation x sqrt(252)."""
+    return r.std() * np.sqrt(TRADING_DAYS)
+
+
+def max_drawdown(values):
+    """Largest drop from a previous peak, written by hand (no library shortcut).
+
+    values: a price series or a 'growth of $1' series.
+    We walk through the series once, remembering the highest value so far (the peak).
+    At each day the drawdown is value / peak - 1. The most negative one is the answer.
+    """
+    peak = values.iloc[0]
+    worst = 0.0
+    for v in values:
+        if v > peak:            # new high: reset the peak
+            peak = v
+        drop = v / peak - 1     # how far below the peak are we today?
+        if drop < worst:
+            worst = drop
+    return worst
+
+
+def drawdown_series(values):
+    """Drawdown on every day (for the area chart). Same idea as max_drawdown."""
+    return values / values.cummax() - 1
+
+
+def sharpe(r, rf=RISK_FREE):
+    """Sharpe ratio = (annual return - risk-free rate) / annual volatility."""
+    return (annual_return(r) - rf) / annual_vol(r)
+
+
+def rolling_vol(r, window=60):
+    """60-day rolling volatility, annualised."""
+    return r.rolling(window).std() * np.sqrt(TRADING_DAYS)
+
+
+def kpis(r):
+    """The four headline numbers for any return series."""
+    return {
+        "Annual return": annual_return(r),
+        "Volatility": annual_vol(r),
+        "Sharpe": sharpe(r),
+        "Max drawdown": max_drawdown(growth_of(r)),
+    }
+
+
+def stock_summary(r):
+    """One row per stock: total return, CAGR, volatility, Sharpe, max drawdown, sector."""
+    rows = []
+    for t in r.columns:
+        rows.append({
+            "ticker": t,
+            "total return": growth_of(r[t]).iloc[-1] - 1,
+            "annual return": annual_return(r[t]),
+            "volatility": annual_vol(r[t]),
+            "sharpe": sharpe(r[t]),
+            "max drawdown": max_drawdown(growth_of(r[t])),
+        })
+    out = pd.DataFrame(rows)
+    return out.merge(sector_table(), on="ticker", how="left").set_index("ticker")
+
+
+# ---------------------------------------------------------------------------
+# 5. Beta: linear regression of stock returns on benchmark returns
+# ---------------------------------------------------------------------------
+def beta(stock_r, bench_r):
+    """Fit  stock_return = alpha + beta * benchmark_return  with scikit-learn.
+    Returns (beta, alpha, R^2). Beta 1.5 means: when the market moves 1%,
+    this stock has tended to move about 1.5% in the same direction."""
+    X = bench_r.values.reshape(-1, 1)   # sklearn wants a 2-D table of inputs
+    y = stock_r.values
+    model = LinearRegression().fit(X, y)
+    return float(model.coef_[0]), float(model.intercept_), float(model.score(X, y))
+
+
+def beta_table(r, bench=None):
+    """Beta for every stock in r. bench=None -> each stock vs its home index
+    (KR -> KOSPI, US -> S&P 500). Otherwise every stock vs the given benchmark."""
+    rows = []
+    for t in r.columns:
+        if t in BENCHMARKS:
+            continue
+        b = bench or home_benchmark(t)
+        bt, alpha, r2 = beta(r[t], r[b])
+        rows.append({"ticker": t, "benchmark": BENCHMARKS[b], "beta": bt,
+                     "alpha (daily)": alpha, "R2": r2})
+    return pd.DataFrame(rows).set_index("ticker")
+
+
+def beta_train_test(stock_r, bench_r, train_share=0.8):
+    """Sanity check: fit beta on the first 80% of days, then see how well that line
+    explains the last 20% (out-of-sample R^2). Data is NOT shuffled (time order matters)."""
+    cut = int(len(stock_r) * train_share)
+    X_train, y_train = bench_r.values[:cut].reshape(-1, 1), stock_r.values[:cut]
+    X_test, y_test = bench_r.values[cut:].reshape(-1, 1), stock_r.values[cut:]
+    model = LinearRegression().fit(X_train, y_train)
+    return {"beta (train)": float(model.coef_[0]),
+            "R2 train": float(model.score(X_train, y_train)),
+            "R2 test": float(model.score(X_test, y_test)),
+            "test starts": bench_r.index[cut].date()}
+
+
+# ---------------------------------------------------------------------------
+# 6. Portfolios
+# ---------------------------------------------------------------------------
+def normalise(weights, columns):
+    """Turn any weights (e.g. slider values 0-100) into fractions that sum to 1.
+    If all weights are zero we fall back to equal weights instead of dividing by 0."""
+    w = pd.Series(weights, dtype=float).reindex(columns).fillna(0).clip(lower=0)
+    if w.sum() == 0:
+        w[:] = 1.0
+    return w / w.sum()
+
+
+def equal_weights(columns):
+    return normalise({c: 1 for c in columns}, columns)
+
+
+def inverse_vol_weights(r):
+    """Second weighting rule: weight each stock by 1 / its volatility,
+    so calmer stocks get more money."""
+    inv = 1 / annual_vol(r)
+    return inv / inv.sum()
+
+
+def portfolio_returns(r, weights):
+    """Daily portfolio return = weighted sum of stock returns.
+    Assumes daily rebalancing back to the target weights (a simplification)."""
+    w = normalise(weights, r.columns)
+    return (r * w).sum(axis=1)
+
+
+def moving_averages(prices, short=50, long=200):
+    """Price with its 50-day and 200-day moving averages."""
+    return pd.DataFrame({"price": prices,
+                         f"MA{short}": prices.rolling(short).mean(),
+                         f"MA{long}": prices.rolling(long).mean()})
+
+
+def shift_weight(weights, from_t, to_t, amount=0.20):
+    """What-if helper: move `amount` (e.g. 0.20 = 20 percentage points of the portfolio)
+    from one stock to another. Never moves more than the stock actually has."""
+    w = pd.Series(weights, dtype=float).copy()
+    moved = min(amount, w[from_t])
+    w[from_t] -= moved
+    w[to_t] += moved
+    return w
+
+
+# ---------------------------------------------------------------------------
+# 7. Convenience: everything at once (used by notebook, report and slides)
+# ---------------------------------------------------------------------------
+def load_clean():
+    """Load (or download) raw data, clean it, return (prices, returns, log, outliers)."""
+    raw = get_prices()
+    px, log, flags = clean(raw)
+    return px, daily_returns(px), log, flags
+
+
+def findings(r):
+    """Compute every headline number of the story in one dict.
+    The report and slides insert these numbers, so nothing is typed in by hand."""
+    stocks = [t for t in STOCKS if t in r.columns]
+    kr = [t for t in stocks if STOCKS[t][2] == "KR"]
+    us = [t for t in stocks if STOCKS[t][2] == "US"]
+    kr_tech = [t for t in kr if STOCKS[t][1] == "Tech"]
+    us_tech = [t for t in us if STOCKS[t][1] == "Tech"]
+    rs = r[stocks]
+
+    f = {"start": r.index[0].date(), "end": r.index[-1].date(), "days": len(r),
+         "stocks": stocks, "kr": kr, "us": us}
+    f["summary"] = stock_summary(rs)
+    f["betas"] = beta_table(r)
+    f["betas_vs_spx"] = beta_table(r, "^GSPC")
+
+    # Portfolios
+    w_eq = equal_weights(stocks)
+    w_iv = inverse_vol_weights(rs)
+    f["w_eq"], f["w_iv"] = w_eq, w_iv
+    f["port_eq"] = portfolio_returns(rs, w_eq)
+    f["port_iv"] = portfolio_returns(rs, w_iv)
+    f["kpi"] = pd.DataFrame({
+        "Equal weight": kpis(f["port_eq"]),
+        "Inverse volatility": kpis(f["port_iv"]),
+        "S&P 500": kpis(r["^GSPC"]),
+        "KOSPI": kpis(r["^KS11"]),
+    }).T
+    f["kpi"]["$1,000 becomes"] = [1000 * growth_of(x).iloc[-1] for x in
+                                  (f["port_eq"], f["port_iv"], r["^GSPC"], r["^KS11"])]
+
+    # Korea vs US tech: the headline question
+    f["kr_tech"] = portfolio_returns(rs[kr_tech], equal_weights(kr_tech))
+    f["us_tech"] = portfolio_returns(rs[us_tech], equal_weights(us_tech))
+    f["tech_kpi"] = pd.DataFrame({"KR tech (equal weight)": kpis(f["kr_tech"]),
+                                  "US tech (equal weight)": kpis(f["us_tech"])}).T
+    f["tech_kpi"]["$1,000 becomes"] = [1000 * growth_of(f["kr_tech"]).iloc[-1],
+                                       1000 * growth_of(f["us_tech"]).iloc[-1]]
+
+    # Correlation: average pairwise correlation within and across markets
+    corr = rs.corr()
+    f["corr"] = corr
+    f["corr_within_kr"] = corr.loc[kr, kr].where(~np.eye(len(kr), dtype=bool)).stack().mean()
+    f["corr_within_us"] = corr.loc[us, us].where(~np.eye(len(us), dtype=bool)).stack().mean()
+    f["corr_kr_us"] = corr.loc[kr, us].stack().mean()
+
+    # Recommendation 1: mixing markets vs staying in one
+    f["only_kr"] = kpis(portfolio_returns(rs[kr], equal_weights(kr)))
+    f["only_us"] = kpis(portfolio_returns(rs[us], equal_weights(us)))
+
+    # Recommendation 2: move 20% from the most volatile stock into the least volatile
+    vol = f["summary"]["volatility"]
+    f["most_vol"], f["least_vol"] = vol.idxmax(), vol.idxmin()
+    w_shift = shift_weight(w_eq, f["most_vol"], f["least_vol"], 0.20)
+    f["w_shift"] = w_shift
+    f["shift_kpi"] = kpis(portfolio_returns(rs, w_shift))
+
+    # Beta train/test sanity check for every stock vs its home index
+    f["train_test"] = pd.DataFrame({t: beta_train_test(r[t], r[home_benchmark(t)]) for t in stocks}).T
+    return f
+
+
+def recommendations(f):
+    """Recommendations as text, each tied to a computed number (used by report and slides)."""
+    k = f["kpi"]
+    eq, iv, sh = k.loc["Equal weight"], k.loc["Inverse volatility"], f["shift_kpi"]
+    okr, ous = f["only_kr"], f["only_us"]
+    vol = f["summary"]["volatility"]
+    b = f["betas"]["beta"]
+    return [
+        ("Mix Korean and US stocks instead of holding one market",
+         f"Cross-market correlation is only {f['corr_kr_us']:.2f}. Korea-only (equal weight) had "
+         f"{okr['Volatility']:.1%} volatility and US-only {ous['Volatility']:.1%}; the combined portfolio had "
+         f"{eq['Volatility']:.1%} with a higher annual return ({eq['Annual return']:.1%} vs "
+         f"{okr['Annual return']:.1%} and {ous['Annual return']:.1%})."),
+        ("For a cautious client, weight by inverse volatility",
+         f"Volatility falls from {eq['Volatility']:.1%} to {iv['Volatility']:.1%} and max drawdown from "
+         f"{eq['Max drawdown']:.1%} to {iv['Max drawdown']:.1%}, at a cost of "
+         f"{(eq['Annual return'] - iv['Annual return']) * 100:.1f} percentage points of annual return "
+         f"(Sharpe {eq['Sharpe']:.2f} -> {iv['Sharpe']:.2f})."),
+        (f"Cap the most volatile stock ({name(f['most_vol'])})",
+         f"Moving 20% of the portfolio from {name(f['most_vol'])} ({vol[f['most_vol']]:.0%} volatility) to "
+         f"{name(f['least_vol'])} ({vol[f['least_vol']]:.0%}) would have cut volatility from {eq['Volatility']:.1%} "
+         f"to {sh['Volatility']:.1%}, with annual return changing from {eq['Annual return']:.1%} to "
+         f"{sh['Annual return']:.1%}."),
+        ("Treat high-beta stocks as the risk drivers",
+         f"{name(b.idxmax())} (beta {b.max():.2f}) amplifies market moves, {name(b.idxmin())} (beta {b.min():.2f}) "
+         "dampens them. Clients who cannot tolerate deep drops should hold more low-beta names."),
+    ]
