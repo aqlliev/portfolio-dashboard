@@ -1,6 +1,9 @@
 """
 ui.py - look and feel of the Panthers Portfolio Dashboard.
 
+Layout style: a clean SaaS workspace (warm grey canvas, white panels with hairline borders,
+black primary buttons, small coloured status pills, compact Inter type). Colour is saved for data.
+
 Colours are chosen by the JOB they do (and checked for colour-blind safety):
   - Blue   = your portfolio. Blue reads as trust and stability, the usual colour of finance brands.
   - Grey   = the benchmark. Neutral, so it reads as "the reference", not as a competitor.
@@ -57,112 +60,190 @@ def money(x, sym, compact=True):
 
 
 # --- CSS ---------------------------------------------------------------------
+# Style: clean SaaS workspace. Warm light-grey canvas, white panels with hairline borders,
+# black primary buttons, small coloured status pills, compact Inter typography.
 CSS = """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0');
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..500,0..1,0');
 
-/* Typography: Inter everywhere (also set in .streamlit/config.toml so widgets use it) */
+:root { --ink:#18181b; --ink2:#52525b; --muted:#71717a; --line:#e7e5e4; --soft:#f4f4f5; --canvas:#f5f5f4; }
 html, body, .stMarkdown, .stText, button, input, textarea { font-family: 'Inter', system-ui, sans-serif; }
 h1, h2, h3, h4 { font-family: 'Inter', system-ui, sans-serif; letter-spacing: -0.3px; }
-.block-container { padding-top: 1.2rem; padding-bottom: 3rem; max-width: 1400px; }
+.block-container { padding-top: 1.4rem; padding-bottom: 3rem; max-width: 1360px; }
 .ms { font-family: 'Material Symbols Rounded'; font-weight: normal; font-style: normal; line-height: 1;
-      display: inline-block; vertical-align: middle; font-size: 1.15em; }
+      display: inline-block; vertical-align: middle; font-size: 1.15em; font-variation-settings: 'FILL' 0, 'wght' 400; }
 
-/* Hero banner */
-.hero { background: linear-gradient(120deg, #0f4a96 0%, #1b64be 45%, #257de0 100%); color: #fff;
-        border-radius: 18px; padding: 26px 30px; margin-bottom: 18px; box-shadow: 0 8px 24px rgba(23,87,172,.25); }
-.hero h1 { color: #fff; font-size: 2.0rem; font-weight: 800; margin: 0 0 6px 0; padding: 0; letter-spacing: -0.5px; }
-.hero p { color: #e0ecff; font-size: 1.02rem; margin: 0; }
-.chips { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.28); color: #fff;
-        border-radius: 999px; padding: 4px 12px; font-size: .82rem; font-weight: 500; }
+/* Top bar: breadcrumb + team */
+.topbar { display: flex; justify-content: space-between; align-items: center; padding: 2px 0 14px 0;
+          border-bottom: 1px solid var(--line); margin-bottom: 18px; }
+.crumb { font-size: .84rem; color: var(--muted); }
+.crumb b { color: var(--ink); font-weight: 600; }
+.avatars { display: flex; align-items: center; }
+.av { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #fff; margin-left: -8px; display: inline-flex;
+      align-items: center; justify-content: center; font-size: .72rem; font-weight: 700; color: #fff; }
+.av-label { font-size: .78rem; color: var(--muted); margin-left: 8px; }
 
-/* KPI cards */
-.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 12px; margin-bottom: 8px; }
-.kpi { background: #fff; border-radius: 14px; padding: 14px 16px; border: 1px solid #e5e7eb;
-       box-shadow: 0 1px 3px rgba(17,24,39,.06); border-top: 4px solid var(--accent, #257de0); }
-.kpi .label { color: #4b5563; font-size: .80rem; font-weight: 600; text-transform: uppercase; letter-spacing: .3px; }
-.kpi .value { color: #111827; font-size: 1.5rem; font-weight: 800; margin: 4px 0 2px 0; white-space: nowrap; }
-.kpi .sub { font-size: .80rem; color: #4b5563; }
-.badge { display: inline-block; border-radius: 6px; padding: 1px 7px; font-weight: 700; font-size: .78rem; }
+/* Page header */
+.page-title { font-size: 1.75rem; font-weight: 800; color: var(--ink); margin: 0 0 4px 0; letter-spacing: -0.6px; }
+.page-sub { color: var(--muted); font-size: .92rem; margin: 0 0 14px 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px 0; }
+.chip { background: #fff; border: 1px solid var(--line); color: var(--ink2); border-radius: 8px;
+        padding: 3px 10px; font-size: .78rem; font-weight: 500; }
+.chip .ms { font-size: 1.05em; color: var(--muted); margin-right: 3px; }
 
-/* Insight box */
-.insights { background: #fffbeb; border: 1px solid #fde68a; border-left: 6px solid #f2a600;
-            border-radius: 14px; padding: 14px 20px; margin: 10px 0 16px 0; }
-.insights h4 { margin: 0 0 6px 0; color: #92400e; font-size: 1.0rem; }
-.insights ul { margin: 0; padding-left: 1.1rem; }
-.insights li { margin: 3px 0; color: #111827; font-size: .95rem; }
+/* Announcement banner */
+.banner { display: flex; align-items: center; gap: 12px; background: #efefed; border: 1px solid var(--line);
+          border-radius: 14px; padding: 9px 10px 9px 10px; margin-bottom: 16px; }
+.banner .tile { width: 34px; height: 34px; border-radius: 9px; flex: none; display: flex; align-items: center;
+                justify-content: center; color: #fff; background: linear-gradient(135deg, #f97316, #ec4899 55%, #8b5cf6); }
+.banner .txt { flex: 1; font-size: .88rem; color: var(--ink2); }
+.banner .txt b { color: var(--ink); }
+.banner a.btn { background: #fff; border: 1px solid var(--line); border-radius: 9px; padding: 6px 12px; font-size: .8rem;
+                font-weight: 600; color: var(--ink) !important; text-decoration: none; white-space: nowrap; }
 
-/* Stock cards */
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
-.card { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 16px 18px;
-        box-shadow: 0 1px 3px rgba(17,24,39,.06); border-left: 6px solid var(--mk, #257de0); }
-.card .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-.card .name { font-weight: 800; font-size: 1.08rem; color: #111827; }
-.card .tick { color: #6b7280; font-size: .8rem; }
-.card .ret { font-weight: 800; font-size: 1.45rem; white-space: nowrap; }
-.card .desc { color: #4b5563; font-size: .86rem; margin: 6px 0 10px 0; min-height: 2.4em; }
-.card .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
-.card .stat { background: #f3f4f6; border-radius: 8px; padding: 5px 7px; }
-.card .stat b { display: block; font-size: .95rem; color: #111827; }
-.card .stat span { font-size: .70rem; color: #4b5563; text-transform: uppercase; }
-.card .story { font-size: .84rem; color: #374151; margin: 2px 0; }
-.tag { display: inline-block; border-radius: 999px; padding: 1px 9px; font-size: .72rem; font-weight: 600;
-       background: #eef2ff; color: #3730a3; margin-left: 4px; }
-
-/* Section headers and tabs */
-.section { font-size: 1.15rem; font-weight: 800; color: #111827; margin: 18px 0 2px 0; }
-.section-sub { color: #4b5563; font-size: .9rem; margin: 0 0 6px 0; }
-.takeaway { background: #eff6ff; border-radius: 10px; padding: 8px 14px; color: #1e3a8a; font-size: .9rem; margin: 2px 0 14px 0; }
-.stTabs [data-baseweb="tab-list"] { gap: 6px; }
-.stTabs [data-baseweb="tab"] { background: #fff; border-radius: 10px 10px 0 0; padding: 8px 16px !important; font-weight: 600; }
-.stTabs [aria-selected="true"] { background: #257de0 !important; color: #fff !important; }
-.stTabs [aria-selected="true"] p { color: #fff !important; }
-/* Sidebar: app-style settings screen (brand header, grouped cards, footer) */
-section[data-testid="stSidebar"] { background: #f1f4f9; border-right: 1px solid #e5e7eb; }
-@media (min-width: 769px) { section[data-testid="stSidebar"] { width: 360px !important; min-width: 360px !important; } }
+/* Stat cards */
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(138px, 1fr)); gap: 10px; margin-bottom: 8px; }
+.kpi { background: #fff; border-radius: 14px; padding: 14px 16px 12px 16px; border: 1px solid var(--line); }
+.kpi .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; margin-bottom: 14px; }
+.kpi .ic { width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--line); display: flex;
+           align-items: center; justify-content: center; color: var(--ink); flex: none; }
+.kpi .ic .ms { font-size: 1.25rem; }
+.kpi .cmp { font-size: .72rem; color: var(--muted); text-align: right; line-height: 1.5; }
+.kpi .value { color: var(--ink); font-size: 1.45rem; font-weight: 700; letter-spacing: -0.5px; white-space: nowrap; }
+.kpi .label { color: var(--muted); font-size: .8rem; margin-top: 1px; }
+.badge { display: inline-block; border-radius: 6px; padding: 1px 6px; font-weight: 600; font-size: .72rem; border: 1px solid; }
 .vs { white-space: nowrap; }
-section[data-testid="stSidebar"] [data-testid="stButtonGroup"] button { padding: 4px 10px !important; }
-section[data-testid="stSidebar"] [data-testid="stButtonGroup"] p { font-size: .84rem; }
 
-/* Phones: smaller hero and cards so everything fits one thumb-scroll */
+/* Pills (status tags) */
+.pill { display: inline-flex; align-items: center; gap: 3px; border-radius: 6px; padding: 1px 7px; font-size: .72rem;
+        font-weight: 600; border: 1px solid; white-space: nowrap; }
+.pill .ms { font-size: 1.0em; }
+
+/* Insights card */
+.insights { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; margin: 10px 0 18px 0; }
+.insights h4 { margin: 0 0 8px 0; color: var(--ink); font-size: .98rem; font-weight: 700; }
+.insights ul { margin: 0; padding-left: 0; list-style: none; }
+.insights li { margin: 0; padding: 7px 0; color: var(--ink2); font-size: .9rem; border-top: 1px solid var(--soft); }
+.insights li:first-child { border-top: none; }
+
+/* Board (stocks grouped in columns, kanban style) */
+.col { background: #efefed; border-radius: 14px; padding: 10px; border: 1px solid var(--line); }
+.col-head { display: flex; align-items: center; justify-content: space-between; margin: 2px 2px 10px 2px; }
+.col-head .count { background: #fff; border: 1px solid var(--line); border-radius: 6px; font-size: .72rem;
+                   font-weight: 600; padding: 0 7px; color: var(--ink2); margin-left: 6px; }
+.tcard { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 13px 10px 13px;
+         margin-bottom: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.03); }
+.tcard .row1 { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.tcard .tick { font-size: .74rem; color: var(--muted); font-weight: 500; }
+.tcard .tick .ms { font-size: 1.05em; margin-right: 2px; }
+.tcard .name { font-weight: 700; font-size: .95rem; color: var(--ink); }
+.tcard .sub { font-size: .78rem; color: var(--muted); margin: 1px 0 6px 0; }
+.tcard .desc { font-size: .78rem; color: var(--ink2); margin-bottom: 8px; line-height: 1.4; }
+.tcard .facts { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 9px; }
+.tcard .fact { background: var(--soft); border-radius: 6px; padding: 2px 7px; font-size: .72rem; color: var(--ink2); }
+.tcard .fact .ms { font-size: 1.0em; color: var(--muted); margin-right: 2px; }
+.tcard .foot { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--soft);
+               padding-top: 8px; font-size: .74rem; color: var(--ink2); }
+.tcard .foot span .ms { font-size: 1.05em; color: var(--muted); margin-right: 2px; }
+
+/* Section headers, takeaways, charts as white panels */
+.section { font-size: 1.02rem; font-weight: 700; color: var(--ink); margin: 18px 0 2px 0; }
+.section-sub { color: var(--muted); font-size: .84rem; margin: 0 0 8px 0; }
+.takeaway { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; color: var(--ink2);
+            font-size: .86rem; margin: 2px 0 14px 0; }
+.takeaway .ms { color: #f59e0b; }
+[data-testid="stPlotlyChart"] { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 6px 8px; }
+[data-testid="stDataFrame"] { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+
+/* Tabs as a view switcher (grey track, white active pill) */
+.stTabs [role="tablist"] { gap: 2px; background: #ebebe9; padding: 4px; border-radius: 12px; width: fit-content;
+                           max-width: 100%; overflow-x: auto; border: none; }
+.stTabs [data-testid="stTab"] { background: transparent; border-radius: 9px; padding: 6px 13px !important; height: auto;
+                                color: var(--ink2); border: none; }
+.stTabs [data-testid="stTab"] p { font-size: .86rem; font-weight: 500; }
+.stTabs [data-testid="stTab"][aria-selected="true"] { background: #fff !important; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.stTabs [data-testid="stTab"][aria-selected="true"] p { color: var(--ink) !important; font-weight: 600; }
+.stTabs [data-testid="stTab"]::after, .stTabs [data-testid="stTab"]::before { display: none !important; }
+.stTabs [data-testid="stTab"] { border-bottom: none !important; }
+.stTabs .react-aria-SelectionIndicator { display: none !important; }
+.stTabs [role="tablist"]::after, .stTabs [role="tablist"]::before { display: none !important; }
+
+/* Multiselect chips: light grey tags instead of solid black */
+[data-testid="stMultiSelectTagsContainer"] [data-tag] { background: #f4f4f5 !important; color: var(--ink) !important;
+                                                        border: 1px solid var(--line); }
+[data-testid="stMultiSelectTagsContainer"] [data-tag] button { color: var(--muted) !important; }
+
+/* Buttons: black primary like the reference */
+.stDownloadButton button[kind="primary"], .stButton button[kind="primary"] { background: #18181b; border-color: #18181b; }
+
+/* Sidebar: workspace panel */
+section[data-testid="stSidebar"] { background: #ffffff; border-right: 1px solid var(--line); }
+@media (min-width: 769px) { section[data-testid="stSidebar"] { width: 330px !important; min-width: 330px !important; } }
+section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] { height: 2rem; }
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] { padding-top: 0; }
+section[data-testid="stSidebar"] label p { font-weight: 500; font-size: .8rem; color: var(--ink2); }
+section[data-testid="stSidebar"] [data-testid="stButtonGroup"] button { padding: 3px 10px !important; }
+section[data-testid="stSidebar"] [data-testid="stButtonGroup"] p { font-size: .82rem; }
+.ws { display: flex; align-items: center; gap: 10px; padding: 8px; border: 1px solid var(--line); border-radius: 12px;
+      margin-bottom: 14px; }
+.ws-logo { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+           background: #18181b; color: #fff; flex: none; }
+.ws-logo .ms { font-size: 1.35rem; }
+.ws-name { font-weight: 700; font-size: .92rem; color: var(--ink); line-height: 1.2; }
+.ws-tag { font-size: .66rem; font-weight: 700; background: #18181b; color: #fff; border-radius: 5px; padding: 1px 5px; margin-left: 4px; }
+.ws-mail { font-size: .74rem; color: var(--muted); }
+.sb-sec { display: flex; align-items: center; justify-content: space-between; font-size: .76rem; font-weight: 600;
+          color: var(--muted); margin: 10px 2px 2px 2px; }
+.sb-sec .l { display: flex; align-items: center; gap: 7px; color: var(--ink); font-size: .86rem; }
+.sb-sec .l .ms { font-size: 1.2rem; }
+.sb-foot { color: var(--muted); font-size: .74rem; line-height: 1.9; margin: 14px 2px 10px 2px; }
+.sb-foot .ms { font-size: 1.05em; margin-right: 5px; }
+.user { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+.user .ph { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, #257de0, #00a888);
+            color: #fff; font-weight: 700; font-size: .8rem; display: flex; align-items: center; justify-content: center; }
+.user .n { font-weight: 600; font-size: .84rem; color: var(--ink); }
+.user .e { font-size: .72rem; color: var(--muted); }
+
+/* Phones */
 @media (max-width: 640px) {
   .block-container { padding-top: 3.2rem; }
-  .hero { padding: 18px 18px; border-radius: 14px; }
-  .hero h1 { font-size: 1.4rem; }
-  .hero p { font-size: .9rem; }
-  .chip { font-size: .74rem; padding: 3px 9px; }
+  .page-title { font-size: 1.35rem; }
   .kpi { padding: 10px 12px; }
-  .kpi .value { font-size: 1.25rem; }
-  .kpi .label { font-size: .7rem; }
-  .cards { grid-template-columns: 1fr; }
+  .kpi .value { font-size: 1.2rem; }
+  .topbar .avatars { display: none; }
+  .banner a.btn { display: none; }
 }
-section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] { height: 2.2rem; }
-section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] { padding-top: 0; }
-section[data-testid="stSidebar"] [data-testid="stVerticalBlockBorderWrapper"],
-section[data-testid="stSidebar"] [data-testid="stVerticalBlock"][class*="border"] {
-    background: #ffffff; border: 1px solid #e5e7eb !important; border-radius: 16px; box-shadow: 0 1px 3px rgba(17,24,39,.05); }
-section[data-testid="stSidebar"] label p { font-weight: 600; font-size: .84rem; color: #374151; }
-.sb-brand { display: flex; align-items: center; gap: 12px; margin: 0 0 14px 0; }
-.sb-logo { width: 44px; height: 44px; border-radius: 13px; display: flex; align-items: center; justify-content: center;
-           background: linear-gradient(135deg, #0f4a96, #257de0 60%, #00a888); color: #fff; font-size: 1.5rem;
-           box-shadow: 0 4px 12px rgba(37,125,224,.35); }
-.sb-name { font-weight: 800; font-size: 1.08rem; color: #111827; line-height: 1.15; }
-.sb-tag { font-size: .78rem; color: #6b7280; }
-.sb-group { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: .92rem; color: #111827;
-            margin: -2px 0 6px 0; }
-.sb-tile { width: 30px; height: 30px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; }
-.sb-foot { color: #6b7280; font-size: .76rem; line-height: 1.9; margin: 6px 4px 0 4px; }
-.sb-foot .ms { font-size: 1.05em; color: #9ca3af; margin-right: 4px; }
-.sb-team { margin-top: 8px; padding-top: 8px; border-top: 1px solid #e5e7eb; font-weight: 600; color: #4b5563; }
 </style>
 """
 
+# Status-pill tones: (background, text, border)
+TONES = {
+    "green": ("#f0fdf4", "#15803d", "#bbf7d0"), "red": ("#fef2f2", "#dc2626", "#fecaca"),
+    "blue": ("#eff6ff", "#1d4ed8", "#bfdbfe"), "purple": ("#faf5ff", "#7e22ce", "#e9d5ff"),
+    "pink": ("#fdf2f8", "#be185d", "#fbcfe8"), "teal": ("#f0fdfa", "#0f766e", "#99f6e4"),
+    "orange": ("#fff7ed", "#c2410c", "#fed7aa"), "amber": ("#fffbeb", "#b45309", "#fde68a"),
+    "grey": ("#f4f4f5", "#52525b", "#e4e4e7"),
+}
+MARKET_TONE = {"KR": "teal", "US": "orange"}
+SECTOR_TONE = {"Tech": "purple", "Finance": "blue", "Energy": "amber"}
+
+
+def pill(text, tone="grey", icon_name=None):
+    bg, fg, bd = TONES[tone]
+    ic = f'<span class="ms">{icon_name}</span>' if icon_name else ""
+    return f'<span class="pill" style="background:{bg};color:{fg};border-color:{bd}">{ic}{text}</span>'
+
 
 SIDEBAR_BRAND = (
-    '<div class="sb-brand"><div class="sb-logo"><span class="ms">monitoring</span></div>'
-    '<div><div class="sb-name">Panthers Portfolio</div><div class="sb-tag">Korea vs US · 5-year backtest</div></div></div>'
+    '<div class="ws"><div class="ws-logo"><span class="ms">monitoring</span></div>'
+    '<div><div class="ws-name">Panthers Portfolio<span class="ws-tag">v2</span></div>'
+    '<div class="ws-mail">Korea vs US · 5-year backtest</div></div></div>'
+)
+
+SIDEBAR_USER = (
+    '<div class="user"><div class="ph">P6</div><div><div class="n">Team 6 · Python Panthers</div>'
+    '<div class="e">Programming for Business Analytics</div></div></div>'
 )
 
 
@@ -171,30 +252,47 @@ def icon(name):
     return f'<span class="ms">{name}</span>'
 
 
+def topbar(crumbs, people):
+    """Breadcrumb on the left, team avatars on the right."""
+    crumb = " / ".join(crumbs[:-1] + [f"<b>{crumbs[-1]}</b>"])
+    colors = ["#257de0", "#00a888", "#f47230", "#8b5cf6"]
+    av = "".join(f'<span class="av" style="background:{colors[i % 4]}" title="{n}">{n[0]}</span>'
+                 for i, n in enumerate(people))
+    return (f'<div class="topbar"><div class="crumb">{crumb}</div>'
+            f'<div class="avatars">{av}<span class="av-label">Team 6</span></div></div>')
+
+
 def hero(title, subtitle, chips):
     chip_html = "".join(f'<span class="chip">{c}</span>' for c in chips)
-    return f'<div class="hero"><h1>{title}</h1><p>{subtitle}</p><div class="chips">{chip_html}</div></div>'
+    return (f'<div class="page-title">{title}</div><div class="page-sub">{subtitle}</div>'
+            f'<div class="chips">{chip_html}</div>')
+
+
+def banner(icon_name, html, link_text=None, href=None):
+    btn = f'<a class="btn" href="{href}" target="_self">{link_text}</a>' if link_text else ""
+    return (f'<div class="banner"><div class="tile">{icon(icon_name)}</div>'
+            f'<div class="txt">{html}</div>{btn}</div>')
 
 
 def badge(text, good, conv):
-    """Coloured badge: good -> 'up' colour family, bad -> 'down' colour family, None -> grey."""
+    """Small pill: good -> 'up' colour family, bad -> 'down' colour family, None -> grey."""
     if good is None:
-        return f'<span class="badge" style="background:#f3f4f6;color:#4b5563">{text}</span>'
+        return pill(text, "grey")
     c = conv["up_text"] if good else conv["down_text"]
-    return f'<span class="badge" style="background:{c}1a;color:{c}">{text}</span>'
+    return f'<span class="badge" style="background:{c}12;color:{c};border-color:{c}40">{text}</span>'
 
 
-def kpi_card(label, value, sub_html="", accent=BLUE, icon_name=None, tooltip=""):
-    ic = icon(icon_name) + " " if icon_name else ""
-    return (f'<div class="kpi" style="--accent:{accent}" title="{tooltip}"><div class="label">{ic}{label}</div>'
-            f'<div class="value">{value}</div><div class="sub">{sub_html}</div></div>')
+def kpi_card(label, value, sub_html="", accent=None, icon_name=None, tooltip=""):
+    ic = f'<div class="ic">{icon(icon_name)}</div>' if icon_name else "<div></div>"
+    return (f'<div class="kpi" title="{tooltip}"><div class="top">{ic}<div class="cmp">{sub_html}</div></div>'
+            f'<div class="value">{value}</div><div class="label">{label}</div></div>')
 
 
 def colored(x, conv, fmt="{:+.1%}"):
     """Return text coloured by sign, with an arrow so colour is not the only signal."""
     arrow = "▲" if x >= 0 else "▼"
     c = conv["up_text"] if x >= 0 else conv["down_text"]
-    return f'<span style="color:{c};font-weight:800">{arrow} {fmt.format(x)}</span>'
+    return f'<span style="color:{c};font-weight:700">{arrow} {fmt.format(x)}</span>'
 
 
 # --- Plotly styling --------------------------------------------------------------

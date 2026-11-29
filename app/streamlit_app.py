@@ -76,17 +76,17 @@ def apply_preset():
 # ---------------------------------------------------------------------------
 # Sidebar: the user's controls, grouped into app-style cards
 # ---------------------------------------------------------------------------
-def group(icon_name, title, color):
-    """Small coloured icon tile + title at the top of each sidebar card."""
-    st.markdown(f'<div class="sb-group"><span class="sb-tile" style="background:{color}1f;color:{color}">'
-                f'{ui.icon(icon_name)}</span>{title}</div>', unsafe_allow_html=True)
+def group(icon_name, title, color=None):
+    """Section title in the sidebar: line icon + name, like a navigation group."""
+    st.markdown(f'<div class="sb-sec"><span class="l">{ui.icon(icon_name)}{title}</span>'
+                f'{ui.icon("expand_more")}</div>', unsafe_allow_html=True)
 
 
 with st.sidebar:
     st.markdown(ui.SIDEBAR_BRAND, unsafe_allow_html=True)
 
     # --- Card 1: what's in the portfolio
-    with st.container(border=True):
+    with st.container():
         group("pie_chart", "Portfolio", ui.BLUE)
         st.pills("Quick pick", list(PRESETS), key="preset", selection_mode="single", on_change=apply_preset,
                  help="Fills the stock list in one tap. You can still edit it below.")
@@ -97,7 +97,7 @@ with st.sidebar:
                                help="Pick at least 2 stocks. 🇰🇷 = Korea (.KS), 🇺🇸 = United States.")
 
     # --- Card 2: benchmark and period
-    with st.container(border=True):
+    with st.container():
         group("calendar_month", "Compare & period", ui.KOREA)
         bench = st.segmented_control("Benchmark", list(A.BENCHMARKS), key="bench", default="^GSPC",
                                      format_func=lambda t: {"^GSPC": "🇺🇸 S&P 500", "^KS11": "🇰🇷 KOSPI"}[t],
@@ -113,7 +113,7 @@ with st.sidebar:
             dates = (start, last)
 
     # --- Card 3: how the money is split
-    with st.container(border=True):
+    with st.container():
         group("balance", "Strategy", ui.AMBER)
         rule = st.segmented_control(
             "Weighting rule", ["Equal weight", "Inverse volatility", "Custom (sliders)"], key="rule",
@@ -130,7 +130,7 @@ with st.sidebar:
                 custom[t] = st.slider(label(t), 0, 100, 50, step=5, key=f"w_{t}")
 
     # --- Card 4: how numbers are shown
-    with st.container(border=True):
+    with st.container():
         group("palette", "Display", ui.USA)
         currency = st.segmented_control(
             "Currency", list(ui.CURRENCY), key="currency", default="USD",
@@ -158,8 +158,7 @@ with st.sidebar:
       <div>{ui.icon('info')} Risk-free rate {A.RISK_FREE:.0%} · {A.TRADING_DAYS} trading days/yr</div>
       <div>{ui.icon('sync_alt')} Daily rebalancing · no fees or taxes</div>
       <div>{ui.icon('database')} Data: Yahoo Finance (adjusted close)</div>
-      <div class="sb-team">Team 6 · Python Panthers · Sejong University</div>
-    </div>""", unsafe_allow_html=True)
+    </div>""" + ui.SIDEBAR_USER, unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------------------
@@ -204,50 +203,7 @@ us = [t for t in picks if MARKET[t] == "US"]
 start_d, end_d = r.index[0].date(), r.index[-1].date()
 
 
-# ---------------------------------------------------------------------------
-# Header and KPI cards
-# ---------------------------------------------------------------------------
-st.markdown(ui.hero(
-    "📈 Panthers Portfolio Dashboard",
-    "Korea vs US tech since COVID: how would this mix of stocks have performed? "
-    "Change stocks, weights, dates and currency in the side menu; every number updates.",
-    [f"{ui.icon('calendar_month')} {start_d:%b %Y} → {end_d:%b %Y}",
-     f"{ui.icon('stacked_line_chart')} {len(picks)} stocks · {rule}",
-     f"{ui.icon('payments')} {cur_label}",
-     f"{ui.icon('flag')} vs {bench_name}"]), unsafe_allow_html=True)
-
-
-def vs(diff, good_if_higher=True, fmt="{:+.1f} pts", text=None):
-    good = (diff >= 0) if good_if_higher else (diff <= 0)
-    return ui.badge(text or fmt.format(diff), good, conv) + f' <span class="vs">vs {bench_name}</span>'
-
-
 total_p, total_b = g_port.iloc[-1] - 1, g_bench.iloc[-1] - 1
-money_diff = end_value - bench_value
-cards = [
-    ui.kpi_card(f"{ui.money(invested, sym)} invested became", ui.money(end_value, sym),
-                vs(money_diff, text=("+" if money_diff >= 0 else "−") + ui.money(abs(money_diff), sym)),
-                accent=ui.BLUE, icon_name="savings",
-                tooltip=f"Exact: {ui.money(end_value, sym, compact=False)}. Benchmark: "
-                        f"{ui.money(bench_value, sym, compact=False)}"),
-    ui.kpi_card("Total return", ui.pct(total_p, sign=True), vs((total_p - total_b) * 100, fmt="{:+.0f} pts"),
-                accent=ui.BLUE, icon_name="trending_up", tooltip="Gain over the whole period"),
-    ui.kpi_card("Annual return (CAGR)", ui.pct(kp["Annual return"]),
-                vs((kp["Annual return"] - kb["Annual return"]) * 100), accent=ui.BLUE, icon_name="show_chart",
-                tooltip="Average yearly growth rate, compounded"),
-    ui.kpi_card("Volatility", ui.pct(kp["Volatility"]),
-                vs((kp["Volatility"] - kb["Volatility"]) * 100, good_if_higher=False), accent=ui.AMBER,
-                icon_name="waves", tooltip="How much the value swings in a year. Lower = calmer"),
-    ui.kpi_card("Sharpe ratio", f"{kp['Sharpe']:.2f}", vs(kp["Sharpe"] - kb["Sharpe"], fmt="{:+.2f}"),
-                accent=ui.AMBER, icon_name="balance", tooltip="Return earned per unit of risk. Above 1 is good"),
-    ui.kpi_card("Max drawdown", ui.pct(kp["Max drawdown"]),
-                vs((kp["Max drawdown"] - kb["Max drawdown"]) * 100), accent=ui.AMBER, icon_name="trending_down",
-                tooltip="Worst fall from a peak to a low"),
-]
-st.markdown(f'<div class="kpi-grid">{"".join(cards)}</div>', unsafe_allow_html=True)
-st.caption(f"Period: {start_d} to {end_d} ({len(r)} trading days). Coloured badges show whether the portfolio "
-           f"did better or worse than the {bench_name} (for volatility, lower is better). Hover a card for details.")
-
 
 # ---------------------------------------------------------------------------
 # Key insights: plain-English findings computed from the data
@@ -259,10 +215,11 @@ share = contrib[top_c] / contrib[contrib > 0].sum() if (contrib > 0).any() else 
 avg_vol = (card["volatility"] * weights).sum()
 ep = A.drawdown_episode(g_port)
 
+headline = (f"<b>{'Beat' if total_p >= total_b else 'Trailed'} the {bench_name}:</b> "
+            f"{ui.money(invested, sym)} grew to <b>{ui.money(end_value, sym)}</b> vs {ui.money(bench_value, sym)} "
+            f"for the index ({ui.colored(total_p, conv, '{:+.0%}')} vs {ui.colored(total_b, conv, '{:+.0%}')}).")
 ins = [
-    f"<b>{'Beat' if total_p >= total_b else 'Trailed'} the {bench_name}</b>: "
-    f"{ui.money(invested, sym)} grew to <b>{ui.money(end_value, sym)}</b> vs {ui.money(bench_value, sym)} "
-    f"for the index ({ui.colored(total_p, conv, '{:+.0%}')} vs {ui.colored(total_b, conv, '{:+.0%}')}).",
+    headline,
     f"<b>Best stock:</b> {label(best)} {ui.colored(card.loc[best, 'total return'], conv, '{:+.0%}')} · "
     f"<b>Weakest:</b> {label(worst)} {ui.colored(card.loc[worst, 'total return'], conv, '{:+.0%}')}.",
     f"<b>Biggest driver:</b> {A.name(top_c)} produced about <b>{share:.0%}</b> of the portfolio's gains "
@@ -279,8 +236,71 @@ if kr and us:
     ins.insert(2, f"<b>Korea vs USA:</b> {win} came out ahead. Korea basket "
                   f"{ui.colored(kr_g, conv, '{:+.0%}')}, US basket {ui.colored(us_g, conv, '{:+.0%}')} "
                   f"(equal weights, in {cur_label}).")
-st.markdown('<div class="insights"><h4>' + ui.icon("lightbulb") + ' Key insights</h4><ul>'
-            + "".join(f"<li>{i}</li>" for i in ins) + "</ul></div>", unsafe_allow_html=True)
+
+# Export table (offered in the top bar and in the Data tab)
+out = pd.DataFrame({"portfolio_return": port, "benchmark_return": bench_r,
+                    f"portfolio_value_of_{invested}": invested * g_port}).join(rs.add_suffix("_return"))
+out.index = out.index.date
+out.index.name = "date"
+
+
+# ---------------------------------------------------------------------------
+# Top bar, page header, insight banner, stat cards
+# ---------------------------------------------------------------------------
+tb_left, tb_right = st.columns([6, 1], vertical_alignment="center")
+with tb_left:
+    st.markdown(ui.topbar(["Dashboard", "Korea vs US", "Overview"],
+                          ["Qodiriy Aqlliev", "Diyorbek Davlatov", "Saidakhror Saidkamolov"]),
+                unsafe_allow_html=True)
+with tb_right:
+    st.download_button("Export", out.to_csv().encode("utf-8"), file_name=f"panthers_portfolio_{currency}.csv",
+                       mime="text/csv", type="primary", icon=":material/download:", width="stretch",
+                       key="export_top")
+
+st.markdown(ui.hero(
+    "Your portfolio, five years on",
+    "Korea vs US tech since COVID: how would this mix of stocks have performed? "
+    "Change stocks, weights, dates and currency in the side menu; every number updates.",
+    [f"{ui.icon('calendar_month')} {start_d:%d %b %Y} → {end_d:%d %b %Y}",
+     f"{ui.icon('pie_chart')} {len(picks)} stocks · {rule}",
+     f"{ui.icon('payments')} {cur_label}",
+     f"{ui.icon('flag')} vs {bench_name}"]), unsafe_allow_html=True)
+
+st.markdown(ui.banner("auto_awesome", headline, "All insights", "#key-insights"), unsafe_allow_html=True)
+
+
+def vs(diff, good_if_higher=True, fmt="{:+.1f} pts", text=None):
+    good = (diff >= 0) if good_if_higher else (diff <= 0)
+    return ui.badge(text or fmt.format(diff), good, conv) + f'<br><span class="vs">vs {bench_name}</span>'
+
+
+money_diff = end_value - bench_value
+cards = [
+    ui.kpi_card(f"{ui.money(invested, sym)} invested became", ui.money(end_value, sym),
+                vs(money_diff, text=("+" if money_diff >= 0 else "−") + ui.money(abs(money_diff), sym)),
+                icon_name="savings",
+                tooltip=f"Exact: {ui.money(end_value, sym, compact=False)}. Benchmark: "
+                        f"{ui.money(bench_value, sym, compact=False)}"),
+    ui.kpi_card("Total return", ui.pct(total_p, sign=True), vs((total_p - total_b) * 100, fmt="{:+.0f} pts"),
+                icon_name="trending_up", tooltip="Gain over the whole period"),
+    ui.kpi_card("Annual return (CAGR)", ui.pct(kp["Annual return"]),
+                vs((kp["Annual return"] - kb["Annual return"]) * 100), icon_name="show_chart",
+                tooltip="Average yearly growth rate, compounded"),
+    ui.kpi_card("Volatility", ui.pct(kp["Volatility"]),
+                vs((kp["Volatility"] - kb["Volatility"]) * 100, good_if_higher=False),
+                icon_name="waves", tooltip="How much the value swings in a year. Lower = calmer"),
+    ui.kpi_card("Sharpe ratio", f"{kp['Sharpe']:.2f}", vs(kp["Sharpe"] - kb["Sharpe"], fmt="{:+.2f}"),
+                icon_name="balance", tooltip="Return earned per unit of risk. Above 1 is good"),
+    ui.kpi_card("Max drawdown", ui.pct(kp["Max drawdown"]),
+                vs((kp["Max drawdown"] - kb["Max drawdown"]) * 100), icon_name="trending_down",
+                tooltip="Worst fall from a peak to a low"),
+]
+st.markdown(f'<div class="kpi-grid">{"".join(cards)}</div>', unsafe_allow_html=True)
+st.caption(f"{len(r)} trading days. Badges compare the portfolio with the {bench_name}: "
+           f"{conv_name.split('(')[1].split(' =')[0]} means better (for volatility, lower is better). Hover a card for details.")
+
+st.markdown('<div class="insights" id="key-insights"><h4>' + ui.icon("lightbulb") + ' Key insights</h4><ul>'
+            + "".join(f"<li>{i}</li>" for i in ins[1:]) + "</ul></div>", unsafe_allow_html=True)
 
 
 def section(title, sub=""):
@@ -318,7 +338,7 @@ with tabs[0]:
                            showarrow=False, xanchor="left", xshift=6, font=dict(color=color, size=13))
     fig.update_layout(hovermode="x unified", yaxis_title=f"Value ({cur_label})")
     ui.style(fig, 460)
-    fig.update_layout(legend=dict(x=1, xanchor="right"))
+    fig.update_layout(legend=dict(x=1, xanchor="right"), margin=dict(r=70))
     fig.update_xaxes(rangeselector=dict(x=0, y=1.02, yanchor="bottom", buttons=[dict(count=6, label="6M", step="month", stepmode="backward"),
                                                  dict(count=1, label="1Y", step="year", stepmode="backward"),
                                                  dict(step="all", label="All")]))
@@ -329,12 +349,12 @@ with tabs[0]:
     left, right = st.columns([2, 3])
     with left:
         section("Where the money goes", "Portfolio weights, coloured by market")
-        wdf = pd.DataFrame({"stock": [label(t) for t in weights.index], "weight": weights.values,
+        wdf = pd.DataFrame({"stock": [short(t) for t in weights.index], "weight": weights.values,
                             "market": [ui.MARKET_NAME[MARKET[t]] for t in weights.index]}).sort_values("weight")
         fig = px.bar(wdf, x="weight", y="stock", orientation="h", color="market", text="weight",
                      color_discrete_map={"Korea": ui.KOREA, "USA": ui.USA})
         fig.update_traces(texttemplate="%{x:.0%}", textposition="outside", hovertemplate="%{y}: %{x:.1%}")
-        fig.update_xaxes(tickformat=".0%", title=None, range=[0, wdf["weight"].max() * 1.25])
+        fig.update_xaxes(tickformat=".0%", title=None, range=[0, wdf["weight"].max() * 1.35])
         fig.update_yaxes(title=None)
         st.plotly_chart(ui.style(fig, 380), width="stretch")
     with right:
@@ -356,18 +376,18 @@ with tabs[0]:
 
 # --- Tab 2: Stocks --------------------------------------------------------------
 with tabs[1]:
-    section("Stock by stock", "What each company does and how it performed in the selected period")
-    c1, c2 = st.columns([2, 3])
+    section("Stock board", "Every stock as a card. Group them by market, sector or result, and sort inside each column.")
+    c1, c2 = st.columns([1, 1])
     with c1:
-        mk_filter = st.segmented_control("Show", ["All", "🇰🇷 Korea", "🇺🇸 USA"], default="All", key="mk_filter")
+        group_by = st.segmented_control("Group by", ["Market", "Sector", "vs benchmark"], default="Market",
+                                        key="group_by", format_func=lambda o: {
+                                            "Market": ":material/public: Market", "Sector": ":material/category: Sector",
+                                            "vs benchmark": ":material/flag: vs benchmark"}[o]) or "Market"
     with c2:
         sort_by = st.segmented_control("Sort by", ["Total return", "Sharpe", "Volatility", "Max drawdown"],
                                        default="Total return", key="sort_by")
-    show = [t for t in picks if mk_filter in (None, "All") or
-            (mk_filter.endswith("Korea") and MARKET[t] == "KR") or (mk_filter.endswith("USA") and MARKET[t] == "US")]
     sort_col = {"Total return": "total return", "Sharpe": "sharpe", "Volatility": "volatility",
                 "Max drawdown": "max drawdown"}[sort_by or "Total return"]
-    show = sorted(show, key=lambda t: card.loc[t, sort_col], reverse=sort_col != "volatility")
 
     yr = A.yearly_returns(rs)
     days_in_year = rs.groupby(rs.index.year).size()
@@ -375,31 +395,50 @@ with tabs[1]:
     def year_label(y):
         return f"{y}" + ("*" if days_in_year[y] < 200 else "")
 
-    html = []
-    for t in show:
-        row = card.loc[t]
-        mk = MARKET[t]
+    # Board columns: each group gets a column with a coloured header pill and a count
+    if group_by == "Market":
+        groups = [(ui.pill("🇰🇷 Korea", "teal"), [t for t in picks if MARKET[t] == "KR"]),
+                  (ui.pill("🇺🇸 USA", "orange"), [t for t in picks if MARKET[t] == "US"])]
+    elif group_by == "Sector":
+        groups = [(ui.pill(sec, ui.SECTOR_TONE[sec], ic), [t for t in picks if SECTOR[t] == sec])
+                  for sec, ic in (("Tech", "memory"), ("Finance", "account_balance"), ("Energy", "local_gas_station"))]
+    else:
+        beat = card["total return"] >= total_b
+        groups = [(ui.pill(f"Beat the {bench_name}", "green", "check_circle"), [t for t in picks if beat[t]]),
+                  (ui.pill(f"Lagged the {bench_name}", "red", "error"), [t for t in picks if not beat[t]])]
+    groups = [(h, sorted(ts, key=lambda t: card.loc[t, sort_col], reverse=sort_col != "volatility"))
+              for h, ts in groups if ts]
+
+    def stock_card(t):
+        row, mk = card.loc[t], MARKET[t]
         e = A.drawdown_episode(A.growth_of(rs[t]))
         yb, yw = yr[t].idxmax(), yr[t].idxmin()
-        rec = f"recovered by {e['recovery']:%b %Y}" if e["recovery"] is not None else "not yet recovered"
-        html.append(f"""
-<div class="card" style="--mk:{ui.MARKET_COLOR[mk]}">
-  <div class="top">
-    <div><div class="name">{ui.MARKET_FLAG[mk]} {row['name']}</div>
-      <div class="tick">{t}<span class="tag">{row['sector']}</span><span class="tag">weight {weights[t]:.0%}</span></div></div>
-    <div class="ret">{ui.colored(row['total return'], conv, '{:+.0%}')}</div>
-  </div>
+        ret = row["total return"]
+        up_tone, down_tone = ("green", "red") if conv_name.startswith("Global") else ("red", "blue")
+        ret_pill = ui.pill(f"{'▲' if ret >= 0 else '▼'} {ret:+.0%}", up_tone if ret >= 0 else down_tone)
+        rec = f"back by {e['recovery']:%b %Y}" if e["recovery"] is not None else "not recovered yet"
+        return f"""<div class="tcard">
+  <div class="row1"><span class="tick">{ui.icon('link')}{t}</span>{ret_pill}</div>
+  <div class="name">{ui.MARKET_FLAG[mk]} {row['name']}</div>
+  <div class="sub">{row['sector']} · {ui.MARKET_NAME[mk]} · weight {weights[t]:.0%}</div>
   <div class="desc">{A.STOCK_INFO.get(t, '')}</div>
-  <div class="stats">
-    <div class="stat"><b>{row['annual return']:.1%}</b><span>per year</span></div>
-    <div class="stat"><b>{row['volatility']:.0%}</b><span>volatility</span></div>
-    <div class="stat"><b>{row['sharpe']:.2f}</b><span>Sharpe</span></div>
+  <div class="facts">
+    <span class="fact">{ui.icon('emoji_events')}Best {year_label(yb)}: {yr.loc[yb, t]:+.0%}</span>
+    <span class="fact">{ui.icon('thunderstorm')}Worst {year_label(yw)}: {yr.loc[yw, t]:+.0%}</span>
+    <span class="fact">{ui.icon('south')}Fall {e['depth']:.0%}, {rec}</span>
   </div>
-  <div class="story">{ui.icon('emoji_events')} Best year: <b>{year_label(yb)}</b> {ui.colored(yr.loc[yb, t], conv, '{:+.0%}')}</div>
-  <div class="story">{ui.icon('thunderstorm')} Worst year: <b>{year_label(yw)}</b> {ui.colored(yr.loc[yw, t], conv, '{:+.0%}')}</div>
-  <div class="story">{ui.icon('south')} Biggest fall: <b>{e['depth']:.0%}</b> ({e['peak']:%b %Y} → {e['trough']:%b %Y}), {rec}</div>
-</div>""")
-    st.markdown(f'<div class="cards">{"".join(html)}</div>', unsafe_allow_html=True)
+  <div class="foot">
+    <span title="Average yearly growth">{ui.icon('show_chart')}{row['annual return']:.1%}/yr</span>
+    <span title="Volatility">{ui.icon('waves')}{row['volatility']:.0%}</span>
+    <span title="Sharpe ratio">{ui.icon('balance')}{row['sharpe']:.2f}</span>
+  </div>
+</div>"""
+
+    cols = st.columns(len(groups))
+    for col, (head, ts) in zip(cols, groups):
+        with col:
+            st.markdown(f'<div class="col"><div class="col-head"><span>{head}<span class="count">{len(ts)}</span></span>'
+                        f'</div>{"".join(stock_card(t) for t in ts)}</div>', unsafe_allow_html=True)
     st.caption("\\* partial year (fewer than 200 trading days in the selected period). "
                f"All figures in {cur_label}. Company descriptions are general background; all numbers are computed from the price data.")
 
@@ -440,6 +479,7 @@ with tabs[1]:
         "positive months": st.column_config.Column("Up months", help="Share of months with a gain"),
     })
 
+    show = sorted(picks, key=lambda t: card.loc[t, sort_col], reverse=sort_col != "volatility")
     section("Returns by calendar year", "Which years made or lost money for each stock")
     yr_show = yr[show].rename(columns=A.name).T
     yr_show.columns = [year_label(y) for y in yr_show.columns]
@@ -531,7 +571,7 @@ with tabs[2]:
                                      marker=dict(size=18, color=color, symbol=symb, line=dict(color="#fff", width=2)),
                                      hovertemplate=nm + "<br>volatility %{x:.1f}%<br>return %{y:.1f}%<extra></extra>"))
         xs_all = np.append(rr["volatility"].values, [kp["Volatility"], kb["Volatility"]]) * 100
-        fig.update_xaxes(title="Annual volatility (%)", range=[xs_all.min() - 9, xs_all.max() + 9])
+        fig.update_xaxes(title="Annual volatility (%)", range=[xs_all.min() - 13, xs_all.max() + 10])
         fig.update_yaxes(title="Annual return (%)")
         st.plotly_chart(ui.style(fig, 450), width="stretch")
     with b:
@@ -588,11 +628,17 @@ with tabs[3]:
             c = c.where(~np.eye(len(x), dtype=bool))
         return c.stack().mean()
 
-    m = st.columns(4)
-    m[0].metric("Average correlation", f"{off.mean():.2f}", help="1 = always move together, 0 = unrelated")
-    m[1].metric("Within Korea 🇰🇷", f"{avg_corr(kr, kr):.2f}" if len(kr) > 1 else "–")
-    m[2].metric("Within USA 🇺🇸", f"{avg_corr(us, us):.2f}" if len(us) > 1 else "–")
-    m[3].metric("Korea ↔ USA", f"{avg_corr(kr, us):.2f}" if kr and us else "–")
+    fmt_c = lambda v: f"{v:.2f}" if pd.notna(v) else "–"
+    st.markdown('<div class="kpi-grid">' + "".join([
+        ui.kpi_card("Average correlation", fmt_c(off.mean()), ui.pill("all pairs", "grey"), icon_name="hub",
+                    tooltip="1 = always move together, 0 = unrelated"),
+        ui.kpi_card("Within Korea 🇰🇷", fmt_c(avg_corr(kr, kr) if len(kr) > 1 else np.nan), ui.pill("KR ↔ KR", "teal"),
+                    icon_name="link"),
+        ui.kpi_card("Within USA 🇺🇸", fmt_c(avg_corr(us, us) if len(us) > 1 else np.nan), ui.pill("US ↔ US", "orange"),
+                    icon_name="link"),
+        ui.kpi_card("Korea ↔ USA", fmt_c(avg_corr(kr, us) if kr and us else np.nan), ui.pill("cross-market", "purple"),
+                    icon_name="link_off", tooltip="Lower = better protection from mixing the two markets"),
+    ]) + "</div>", unsafe_allow_html=True)
 
     a, b = st.columns([3, 2])
     with a:
@@ -659,11 +705,6 @@ with tabs[4]:
 # --- Tab 6: Data & glossary -----------------------------------------------------------
 with tabs[5]:
     section("Download the numbers")
-    out = pd.DataFrame({"portfolio_return": port, "benchmark_return": bench_r,
-                        f"portfolio_value_of_{invested}": invested * g_port})
-    out = out.join(rs.add_suffix("_return"))
-    out.index = out.index.date
-    out.index.name = "date"
     st.download_button(":material/download: Download portfolio data (CSV)", out.to_csv().encode("utf-8"),
                        file_name=f"panthers_portfolio_{currency}.csv", mime="text/csv", type="primary")
     st.dataframe(out.tail(10), width="stretch")

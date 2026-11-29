@@ -1,18 +1,18 @@
 [theme]
 base = "light"
-primaryColor = "#257de0"          # trust blue: portfolio and buttons
-backgroundColor = "#f5f7fb"
-secondaryBackgroundColor = "#eef2f7"
-textColor = "#111827"
+primaryColor = "#18181b"          # near-black: buttons and selected controls (charts keep their colours)
+backgroundColor = "#f5f5f4"
+secondaryBackgroundColor = "#f4f4f5"
+textColor = "#18181b"
 font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap, sans-serif"
 headingFont = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap, sans-serif"
 headingFontWeights = [800, 700, 700, 700, 600, 600]
 baseRadius = "0.75rem"
-borderColor = "#e5e7eb"
+borderColor = "#e7e5e4"
 
 [theme.sidebar]
-backgroundColor = "#f1f4f9"
-secondaryBackgroundColor = "#eef2f7"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f4f4f5"
 
 [server]
 headless = true
