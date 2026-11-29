@@ -24,6 +24,7 @@ import ui
 
 st.set_page_config(page_title="Panthers Portfolio Dashboard", page_icon="📈", layout="wide")
 st.markdown(ui.CSS, unsafe_allow_html=True)
+st.html(ui.DOCK_JS, unsafe_allow_javascript=True)       # bottom tab dock: auto-hide on scroll
 
 
 # ---------------------------------------------------------------------------
@@ -318,8 +319,8 @@ money_fmt = f"{sym}%{{y:,.0f}}"
 # ---------------------------------------------------------------------------
 # Tabs
 # ---------------------------------------------------------------------------
-tabs = st.tabs([":material/insights: Overview", ":material/apartment: Stocks", ":material/shield: Risk",
-                ":material/hub: Diversification", ":material/speed: Beta", ":material/table_view: Data & glossary"])
+tabs = st.tabs([":material/space_dashboard: Overview", ":material/view_kanban: Stocks", ":material/shield: Risk",
+                ":material/hub: Diversify", ":material/speed: Beta", ":material/table_view: Data"])
 
 # --- Tab 1: Overview -------------------------------------------------------------
 with tabs[0]:

@@ -156,18 +156,60 @@ h1, h2, h3, h4 { font-family: 'Inter', system-ui, sans-serif; letter-spacing: -0
 [data-testid="stPlotlyChart"] { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 6px 8px; }
 [data-testid="stDataFrame"] { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 
-/* Tabs as a view switcher (grey track, white active pill) */
-.stTabs [role="tablist"] { gap: 2px; background: #ebebe9; padding: 4px; border-radius: 12px; width: fit-content;
-                           max-width: 100%; overflow-x: auto; border: none; }
-.stTabs [data-testid="stTab"] { background: transparent; border-radius: 9px; padding: 6px 13px !important; height: auto;
-                                color: var(--ink2); border: none; }
-.stTabs [data-testid="stTab"] p { font-size: .86rem; font-weight: 500; }
-.stTabs [data-testid="stTab"][aria-selected="true"] { background: #fff !important; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-.stTabs [data-testid="stTab"][aria-selected="true"] p { color: var(--ink) !important; font-weight: 600; }
+/* Tabs as a floating glass dock at the bottom of the screen (like a mobile app tab bar).
+   Auto-hides while scrolling down, comes back on scroll up or when scrolling stops (see DOCK_JS). */
+.block-container { padding-bottom: 8rem !important; }
+.stElementContainer:has(> [data-testid="stHtml"]) { display: none; }   /* the script holder takes no space */
+.stTabs [role="tablist"] {
+  position: fixed !important; left: 50%; bottom: 18px; z-index: 999990;
+  transform: translateX(-50%); width: auto; max-width: calc(100vw - 20px);
+  display: flex; gap: 2px; padding: 6px; overflow: visible; border: none;
+  background: linear-gradient(180deg, rgba(255,255,255,.72), rgba(255,255,255,.48));
+  backdrop-filter: blur(24px) saturate(190%); -webkit-backdrop-filter: blur(24px) saturate(190%);
+  border-radius: 28px; outline: 1px solid rgba(255,255,255,.75);
+  box-shadow: 0 18px 40px rgba(15,23,42,.18), 0 3px 8px rgba(15,23,42,.08),
+              inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 1px rgba(255,255,255,.35);
+  transition: transform .6s cubic-bezier(.22,1.25,.36,1), opacity .35s ease;
+}
+body.dock-hidden .stTabs [role="tablist"] {
+  transform: translate(-50%, calc(100% + 44px)) scale(.92); opacity: 0; pointer-events: none;
+}
+.stTabs [data-testid="stTab"] {
+  position: relative; min-width: 68px; height: auto; padding: 7px 10px 6px 10px !important; border: none !important;
+  border-radius: 22px; background: transparent !important; box-shadow: none !important;
+  transition: transform .25s cubic-bezier(.3,1.4,.5,1);
+}
+.stTabs [data-testid="stTab"]:hover { transform: translateY(-2px); }
+.stTabs [data-testid="stTab"]:active { transform: scale(.9); }
 .stTabs [data-testid="stTab"]::after, .stTabs [data-testid="stTab"]::before { display: none !important; }
-.stTabs [data-testid="stTab"] { border-bottom: none !important; }
-.stTabs .react-aria-SelectionIndicator { display: none !important; }
-.stTabs [role="tablist"]::after, .stTabs [role="tablist"]::before { display: none !important; }
+.stTabs [data-testid="stTab"] [data-testid="stMarkdownContainer"] { position: relative; z-index: 1; }
+.stTabs [data-testid="stTab"] p {
+  display: flex; flex-direction: column; align-items: center; gap: 3px; margin: 0;
+  font-size: .68rem !important; font-weight: 600; color: #52525b; line-height: 1.1; white-space: nowrap;
+}
+.stTabs [data-testid="stTab"] p span[role="img"] {
+  display: block !important; font-size: 1.45rem; line-height: 1; vertical-align: middle !important; color: #3f3f46;
+  transition: transform .35s cubic-bezier(.3,1.5,.5,1), color .25s;
+}
+.stTabs [data-testid="stTab"][aria-selected="true"] p { color: #18181b; }
+.stTabs [data-testid="stTab"][aria-selected="true"] p span[role="img"] { color: #257de0; transform: scale(1.12); }
+/* The moving "liquid" bubble behind the active tab: React Aria animates it between tabs */
+.stTabs .react-aria-SelectionIndicator {
+  display: block !important; position: absolute !important; inset: 0 !important; height: auto !important;
+  border-radius: 22px; z-index: 0;
+  background: linear-gradient(180deg, rgba(255,255,255,.98), rgba(255,255,255,.82)) !important;
+  box-shadow: 0 6px 16px rgba(37,125,224,.18), 0 1px 3px rgba(15,23,42,.10), inset 0 1px 0 #fff,
+              inset 0 0 0 1px rgba(37,125,224,.10);
+  transition: translate .5s cubic-bezier(.3,1.35,.45,1), width .5s cubic-bezier(.3,1.35,.45,1) !important;
+}
+@media (max-width: 640px) {
+  .stTabs [role="tablist"] { width: calc(100vw - 20px); bottom: 12px; justify-content: space-between; }
+  .stTabs [data-testid="stTab"] { min-width: 0; flex: 1; padding: 7px 2px 6px 2px !important; }
+  .stTabs [data-testid="stTab"] p { font-size: .62rem !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stTabs [role="tablist"], .stTabs [data-testid="stTab"], .stTabs .react-aria-SelectionIndicator { transition: none !important; }
+}
 
 /* Multiselect chips: light grey tags instead of solid black */
 [data-testid="stMultiSelectTagsContainer"] [data-tag] { background: #f4f4f5 !important; color: var(--ink) !important;
@@ -215,6 +257,39 @@ section[data-testid="stSidebar"] [data-testid="stButtonGroup"] p { font-size: .8
   .banner a.btn { display: none; }
 }
 </style>
+"""
+
+# Dock behaviour: hide while scrolling down, show on scroll up / when scrolling stops,
+# and bring the content into view when a tab is tapped. Runs once per page.
+DOCK_JS = """
+<script>
+(function () {
+  if (window.__panthersDock) return;
+  window.__panthersDock = true;
+  const body = document.body;
+  let last = 0, idle = null, quietUntil = 0;
+  function show() { body.classList.remove('dock-hidden'); }
+  document.addEventListener('scroll', function (e) {
+    const el = (e.target === document) ? document.scrollingElement : e.target;
+    if (!el || !(el.getAttribute ? (el.getAttribute('data-testid') === 'stMain' || el === document.scrollingElement) : false)) return;
+    const y = el.scrollTop, d = y - last;
+    last = y;
+    if (Date.now() < quietUntil) return;
+    if (d > 4 && y > 80) body.classList.add('dock-hidden');
+    else if (d < -4) show();
+    clearTimeout(idle);
+    idle = setTimeout(show, 900);
+  }, true);
+  document.addEventListener('click', function (e) {
+    const tab = e.target.closest && e.target.closest('[data-testid="stTab"]');
+    if (!tab) return;
+    const tabs = tab.closest('.stTabs');
+    quietUntil = Date.now() + 900;
+    show();
+    setTimeout(function () { tabs.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
+  }, true);
+})();
+</script>
 """
 
 # Status-pill tones: (background, text, border)
