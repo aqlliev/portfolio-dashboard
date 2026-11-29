@@ -202,6 +202,9 @@ body.dock-hidden .stTabs [role="tablist"] {
               inset 0 0 0 1px rgba(37,125,224,.10);
   transition: translate .5s cubic-bezier(.3,1.35,.45,1), width .5s cubic-bezier(.3,1.35,.45,1) !important;
 }
+@media (min-width: 769px) {
+  .stTabs [role="tablist"] { left: calc(50% + var(--sbw, 0px) / 2); max-width: calc(100vw - var(--sbw, 0px) - 24px); }
+}
 @media (max-width: 640px) {
   .stTabs [role="tablist"] { width: calc(100vw - 20px); bottom: 12px; justify-content: space-between; }
   .stTabs [data-testid="stTab"] { min-width: 0; flex: 1; padding: 7px 2px 6px 2px !important; }
@@ -269,6 +272,12 @@ DOCK_JS = """
   const body = document.body;
   let last = 0, idle = null, quietUntil = 0;
   function show() { body.classList.remove('dock-hidden'); }
+  // keep the dock centred over the main area: track how much of the screen the sidebar covers
+  setInterval(function () {
+    const sb = document.querySelector('section[data-testid="stSidebar"]');
+    const w = sb ? Math.max(0, Math.round(sb.getBoundingClientRect().right)) : 0;
+    body.style.setProperty('--sbw', w + 'px');
+  }, 300);
   document.addEventListener('scroll', function (e) {
     const el = (e.target === document) ? document.scrollingElement : e.target;
     if (!el || !(el.getAttribute ? (el.getAttribute('data-testid') === 'stMain' || el === document.scrollingElement) : false)) return;

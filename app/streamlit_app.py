@@ -248,7 +248,7 @@ out.index.name = "date"
 # ---------------------------------------------------------------------------
 # Top bar, page header, insight banner, stat cards
 # ---------------------------------------------------------------------------
-tb_left, tb_right = st.columns([6, 1], vertical_alignment="center")
+tb_left, tb_right = st.columns([5, 1.4], vertical_alignment="center")
 with tb_left:
     st.markdown(ui.topbar(["Dashboard", "Korea vs US", "Overview"],
                           ["Qodiriy Aqlliev", "Diyorbek Davlatov", "Saidakhror Saidkamolov"]),
