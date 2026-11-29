@@ -1,8 +1,8 @@
 [theme]
 base = "light"
-primaryColor = "#007AFF"
-backgroundColor = "#F2F4F8"
-secondaryBackgroundColor = "#FFFFFF"
+primaryColor = "#257de0"          # trust blue: portfolio and buttons
+backgroundColor = "#f5f7fb"
+secondaryBackgroundColor = "#eef2f7"
 textColor = "#111827"
 font = "sans serif"
 

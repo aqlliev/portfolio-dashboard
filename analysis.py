@@ -38,6 +38,22 @@ STOCKS = {
 }
 BENCHMARKS = {"^GSPC": "S&P 500", "^KS11": "KOSPI"}
 
+# Short, stable descriptions for the client-facing stock cards (what the company does).
+# Performance "stories" in the app are computed from the data, never typed in by hand.
+STOCK_INFO = {
+    "005930.KS": "Korea's largest company: memory chips, smartphones and consumer electronics.",
+    "000660.KS": "Memory-chip maker (DRAM and NAND), a key supplier of high-bandwidth memory for AI servers.",
+    "035420.KS": "Korea's leading internet portal: search, e-commerce, payments and webtoons.",
+    "105560.KS": "One of Korea's biggest financial groups, parent of KB Kookmin Bank.",
+    "AAPL": "Consumer tech: iPhone, Mac, wearables and a fast-growing services business.",
+    "NVDA": "Designs GPUs; its data-center chips power most AI model training.",
+    "MSFT": "Software and cloud: Windows, Office 365 and the Azure cloud platform.",
+    "JPM": "The largest US bank by assets: consumer banking, investment banking, asset management.",
+    "XOM": "One of the world's largest oil and gas companies.",
+}
+
+FX_DATA = Path(__file__).parent / "data" / "fx_usdkrw.csv"   # daily USD/KRW (KRW per 1 USD)
+
 
 def name(ticker):
     """Readable name for a ticker, e.g. 'AAPL' -> 'Apple'."""
@@ -77,6 +93,7 @@ def download(path=DATA, years=YEARS):
         print(f"Downloaded {px.shape[0]} rows x {px.shape[1]} tickers -> {path}")
     except Exception as e:
         print("Download failed, using saved CSV instead:", e)
+    download_fx()
     return load(path)
 
 
@@ -452,3 +469,128 @@ def recommendations(f):
          f"{name(b.idxmax())} (beta {b.max():.2f}) amplifies market moves, {name(b.idxmin())} (beta {b.min():.2f}) "
          "dampens them. Clients who cannot tolerate deep drops should hold more low-beta names."),
     ]
+
+
+# ---------------------------------------------------------------------------
+# 8. Currency conversion (used by the dashboard's currency switch)
+# ---------------------------------------------------------------------------
+def download_fx(path=FX_DATA, years=YEARS):
+    """Download daily USD/KRW (Yahoo ticker KRW=X) and save it. Falls back to the saved CSV."""
+    import yfinance as yf
+    try:
+        fx = yf.download("KRW=X", period=f"{years}y", auto_adjust=True, progress=False)["Close"]
+        fx.columns = ["USDKRW"]
+        fx.index.name = "Date"
+        if fx.dropna().empty:
+            raise RuntimeError("download returned no data")
+        fx.dropna().to_csv(path)
+    except Exception as e:
+        print("FX download failed, using saved CSV instead:", e)
+
+
+def load_fx(path=FX_DATA):
+    """USD/KRW as a Series (KRW per 1 USD), or None if the file is missing."""
+    if not path.exists():
+        return None
+    return pd.read_csv(path, index_col=0, parse_dates=True)["USDKRW"]
+
+
+def is_korean(ticker):
+    """Korean tickers end in .KS (and KOSPI is ^KS11)."""
+    return ticker.endswith(".KS") or ticker == "^KS11"
+
+
+def convert_prices(px, fx, currency):
+    """Express every price in one currency so Korean and US returns are comparable.
+
+    currency = "KRW":   US prices x USD/KRW    (what a Korean investor really earned)
+    currency = "USD":   Korean prices / USD/KRW (what a US investor really earned)
+    currency = "Local": no conversion (each stock in its own currency, as in the report)
+
+    The FX rate is aligned to the price dates; on days without an FX quote we use the
+    last known rate (forward-fill).
+    """
+    if currency == "Local" or fx is None:
+        return px.copy()
+    rate = fx.reindex(px.index.union(fx.index)).ffill().reindex(px.index).bfill()
+    out = px.copy()
+    for t in out.columns:
+        if currency == "KRW" and not is_korean(t):
+            out[t] = out[t] * rate
+        elif currency == "USD" and is_korean(t):
+            out[t] = out[t] / rate
+    return out
+
+
+# ---------------------------------------------------------------------------
+# 9. Extra client metrics (dashboard scorecard)
+# ---------------------------------------------------------------------------
+def sortino(r, rf=RISK_FREE):
+    """Like Sharpe, but only 'bad' volatility (days below zero) counts as risk."""
+    downside = r[r < 0].std() * np.sqrt(TRADING_DAYS)
+    return (annual_return(r) - rf) / downside if downside > 0 else np.nan
+
+
+def calmar(r):
+    """Annual return divided by the size of the worst drop (higher is better)."""
+    mdd = max_drawdown(growth_of(r))
+    return annual_return(r) / abs(mdd) if mdd < 0 else np.nan
+
+
+def var_95(r):
+    """Historical 1-day Value at Risk: on 95% of days the loss was smaller than this."""
+    return r.quantile(0.05)
+
+
+def positive_months(r):
+    """Share of calendar months with a positive return."""
+    m = (1 + r).resample("ME").prod() - 1
+    return (m > 0).mean()
+
+
+def scorecard(r):
+    """One row per column of r with every metric the client scorecard shows."""
+    rows = []
+    for t in r.columns:
+        x = r[t]
+        g = growth_of(x)
+        rows.append({
+            "ticker": t,
+            "total return": g.iloc[-1] - 1,
+            "annual return": annual_return(x),
+            "volatility": annual_vol(x),
+            "sharpe": sharpe(x),
+            "sortino": sortino(x),
+            "max drawdown": max_drawdown(g),
+            "calmar": calmar(x),
+            "VaR 95% (1 day)": var_95(x),
+            "best day": x.max(),
+            "worst day": x.min(),
+            "positive months": positive_months(x),
+        })
+    return pd.DataFrame(rows).set_index("ticker")
+
+
+def yearly_returns(r):
+    """Calendar-year returns (first and last years may be partial)."""
+    y = (1 + r).groupby(r.index.year).prod() - 1
+    y.index.name = "year"
+    return y
+
+
+def drawdown_episode(values):
+    """Peak date, trough date and (if it happened) recovery date of the worst drawdown."""
+    dd = drawdown_series(values)
+    trough = dd.idxmin()
+    peak = values.loc[:trough].idxmax()
+    after = values.loc[trough:]
+    recovered = after[after >= values.loc[peak]]
+    return {"depth": dd.min(), "peak": peak, "trough": trough,
+            "recovery": recovered.index[0] if len(recovered) else None}
+
+
+def contributions(r, weights):
+    """Approximate share of the portfolio's gains coming from each stock:
+    sum over days of weight x daily return (daily rebalancing, like portfolio_returns)."""
+    w = normalise(weights, r.columns)
+    return (r * w).sum()
