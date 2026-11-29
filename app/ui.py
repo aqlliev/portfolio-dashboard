@@ -34,8 +34,8 @@ CONVENTIONS = {
 }
 
 CURRENCY = {   # symbol, amount invested in the "money" KPI, label
-    "KRW": ("₩", 10_000_000, "Korean won (₩)"),
     "USD": ("$", 10_000, "US dollar ($)"),
+    "KRW": ("₩", 10_000_000, "Korean won (₩)"),
     "Local": ("", 100, "Local currency (no FX)"),
 }
 
@@ -51,7 +51,8 @@ def money(x, sym, compact=True):
         return f"{sym}{x:,.0f}"
     for div, suf in ((1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "K")):
         if abs(x) >= div:
-            return f"{sym}{x / div:,.2f}{suf}" if abs(x) < 10 * div else f"{sym}{x / div:,.1f}{suf}"
+            num = f"{x / div:,.2f}" if abs(x) < 10 * div else f"{x / div:,.1f}"
+            return f"{sym}{num.rstrip('0').rstrip('.')}{suf}"      # $10.0K -> $10K
     return f"{sym}{x:,.0f}"
 
 
@@ -61,7 +62,9 @@ CSS = """
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0');
 
-html, body, [class*="css"], .stMarkdown, .stText { font-family: 'Inter', system-ui, sans-serif; }
+/* Typography: Inter everywhere (also set in .streamlit/config.toml so widgets use it) */
+html, body, .stMarkdown, .stText, button, input, textarea { font-family: 'Inter', system-ui, sans-serif; }
+h1, h2, h3, h4 { font-family: 'Inter', system-ui, sans-serif; letter-spacing: -0.3px; }
 .block-container { padding-top: 1.2rem; padding-bottom: 3rem; max-width: 1400px; }
 .ms { font-family: 'Material Symbols Rounded'; font-weight: normal; font-style: normal; line-height: 1;
       display: inline-block; vertical-align: middle; font-size: 1.15em; }
@@ -113,12 +116,54 @@ html, body, [class*="css"], .stMarkdown, .stText { font-family: 'Inter', system-
 .section-sub { color: #4b5563; font-size: .9rem; margin: 0 0 6px 0; }
 .takeaway { background: #eff6ff; border-radius: 10px; padding: 8px 14px; color: #1e3a8a; font-size: .9rem; margin: 2px 0 14px 0; }
 .stTabs [data-baseweb="tab-list"] { gap: 6px; }
-.stTabs [data-baseweb="tab"] { background: #fff; border-radius: 10px 10px 0 0; padding: 8px 16px; font-weight: 600; }
+.stTabs [data-baseweb="tab"] { background: #fff; border-radius: 10px 10px 0 0; padding: 8px 16px !important; font-weight: 600; }
 .stTabs [aria-selected="true"] { background: #257de0 !important; color: #fff !important; }
 .stTabs [aria-selected="true"] p { color: #fff !important; }
-section[data-testid="stSidebar"] { background: #ffffff; border-right: 1px solid #e5e7eb; }
+/* Sidebar: app-style settings screen (brand header, grouped cards, footer) */
+section[data-testid="stSidebar"] { background: #f1f4f9; border-right: 1px solid #e5e7eb; }
+@media (min-width: 769px) { section[data-testid="stSidebar"] { width: 360px !important; min-width: 360px !important; } }
+.vs { white-space: nowrap; }
+section[data-testid="stSidebar"] [data-testid="stButtonGroup"] button { padding: 4px 10px !important; }
+section[data-testid="stSidebar"] [data-testid="stButtonGroup"] p { font-size: .84rem; }
+
+/* Phones: smaller hero and cards so everything fits one thumb-scroll */
+@media (max-width: 640px) {
+  .block-container { padding-top: 3.2rem; }
+  .hero { padding: 18px 18px; border-radius: 14px; }
+  .hero h1 { font-size: 1.4rem; }
+  .hero p { font-size: .9rem; }
+  .chip { font-size: .74rem; padding: 3px 9px; }
+  .kpi { padding: 10px 12px; }
+  .kpi .value { font-size: 1.25rem; }
+  .kpi .label { font-size: .7rem; }
+  .cards { grid-template-columns: 1fr; }
+}
+section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] { height: 2.2rem; }
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] { padding-top: 0; }
+section[data-testid="stSidebar"] [data-testid="stVerticalBlockBorderWrapper"],
+section[data-testid="stSidebar"] [data-testid="stVerticalBlock"][class*="border"] {
+    background: #ffffff; border: 1px solid #e5e7eb !important; border-radius: 16px; box-shadow: 0 1px 3px rgba(17,24,39,.05); }
+section[data-testid="stSidebar"] label p { font-weight: 600; font-size: .84rem; color: #374151; }
+.sb-brand { display: flex; align-items: center; gap: 12px; margin: 0 0 14px 0; }
+.sb-logo { width: 44px; height: 44px; border-radius: 13px; display: flex; align-items: center; justify-content: center;
+           background: linear-gradient(135deg, #0f4a96, #257de0 60%, #00a888); color: #fff; font-size: 1.5rem;
+           box-shadow: 0 4px 12px rgba(37,125,224,.35); }
+.sb-name { font-weight: 800; font-size: 1.08rem; color: #111827; line-height: 1.15; }
+.sb-tag { font-size: .78rem; color: #6b7280; }
+.sb-group { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: .92rem; color: #111827;
+            margin: -2px 0 6px 0; }
+.sb-tile { width: 30px; height: 30px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; }
+.sb-foot { color: #6b7280; font-size: .76rem; line-height: 1.9; margin: 6px 4px 0 4px; }
+.sb-foot .ms { font-size: 1.05em; color: #9ca3af; margin-right: 4px; }
+.sb-team { margin-top: 8px; padding-top: 8px; border-top: 1px solid #e5e7eb; font-weight: 600; color: #4b5563; }
 </style>
 """
+
+
+SIDEBAR_BRAND = (
+    '<div class="sb-brand"><div class="sb-logo"><span class="ms">monitoring</span></div>'
+    '<div><div class="sb-name">Panthers Portfolio</div><div class="sb-tag">Korea vs US · 5-year backtest</div></div></div>'
+)
 
 
 # --- HTML building blocks ------------------------------------------------------

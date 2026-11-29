@@ -40,7 +40,7 @@ python build_docs.py
 |---|---|
 | `analysis.py` | All shared functions: download with CSV fallback, cleaning (with log), returns, volatility, **our own `max_drawdown()`**, **beta via `LinearRegression`**, portfolio weights, Sharpe, findings and recommendations |
 | `notebook/analysis.ipynb` | Business question, data loading, cleaning, analysis (Q1-Q5 + beta), 15 charts, recommendations, conclusions |
-| `app/streamlit_app.py` | Portfolio Dashboard: currency switch (₩/$/local), quick picks, stocks, benchmark, period buttons, weighting rule, KPI cards, key insights, stock cards, scorecard, yearly heatmap, risk, diversification, beta, glossary, CSV download |
+| `app/streamlit_app.py` | Portfolio Dashboard: currency switch ($/₩/local), quick picks, stocks, benchmark, period buttons, weighting rule, KPI cards, key insights, stock cards, scorecard, yearly heatmap, risk, diversification, beta, glossary, CSV download |
 | `app/ui.py` | Dashboard look and feel: colour palette (chosen by job, colour-blind checked), CSS, cards, chart style |
 | `build_docs.py` | Builds `report/report.pdf` and `slides/slides.pdf` with numbers computed from the data |
 | `data/prices.csv` | Cached daily adjusted close prices (232 KB) |
@@ -55,7 +55,7 @@ python build_docs.py
 - Risk-free rate **3%** per year (for the Sharpe ratio)
 - **252** trading days per year (for annualising)
 - Notebook and report: returns in **local currency** (KRW for .KS stocks, USD for US stocks), no FX conversion
-- Dashboard: Korean won by default. US prices are converted with the daily USD/KRW rate, so returns include the currency move a Korean investor would have had. Switch to $ or local in the sidebar. Beta always uses local-currency returns.
+- Dashboard: US dollars by default. Korean prices are converted with the daily USD/KRW rate, so returns include the currency move a dollar investor would have had. Switch to ₩ or local in the sidebar. Beta always uses local-currency returns.
 - Daily rebalancing to the target weights, no fees or taxes
 - Beta: Korean stocks against **KOSPI** and US stocks against the **S&P 500**. The markets trade at different hours, so same-day comparisons across them understate beta.
 

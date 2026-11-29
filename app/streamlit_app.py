@@ -69,66 +69,97 @@ PRESETS = {
 
 
 def apply_preset():
-    st.session_state.picks = PRESETS[st.session_state.preset]
+    if st.session_state.preset:                    # None when the pill is tapped again (deselected)
+        st.session_state.picks = PRESETS[st.session_state.preset]
 
 
 # ---------------------------------------------------------------------------
-# Sidebar: the user's controls
+# Sidebar: the user's controls, grouped into app-style cards
 # ---------------------------------------------------------------------------
+def group(icon_name, title, color):
+    """Small coloured icon tile + title at the top of each sidebar card."""
+    st.markdown(f'<div class="sb-group"><span class="sb-tile" style="background:{color}1f;color:{color}">'
+                f'{ui.icon(icon_name)}</span>{title}</div>', unsafe_allow_html=True)
+
+
 with st.sidebar:
-    st.markdown("### :material/tune: Build your portfolio")
+    st.markdown(ui.SIDEBAR_BRAND, unsafe_allow_html=True)
 
-    currency = st.radio("Currency", list(ui.CURRENCY), key="currency", horizontal=True,
-                        format_func=lambda c: {"KRW": "₩ KRW", "USD": "$ USD", "Local": "Local"}[c],
-                        help="KRW: US stocks are converted with the daily USD/KRW rate, so you see what a "
-                             "Korean investor really earned (stock move + currency move). Local: each stock in "
-                             "its own currency, as in our report.")
+    # --- Card 1: what's in the portfolio
+    with st.container(border=True):
+        group("pie_chart", "Portfolio", ui.BLUE)
+        st.pills("Quick pick", list(PRESETS), key="preset", selection_mode="single", on_change=apply_preset,
+                 help="Fills the stock list in one tap. You can still edit it below.")
+        if "picks" not in st.session_state:
+            st.session_state.picks = ALL_STOCKS
+        picks = st.multiselect("Stocks", ALL_STOCKS, key="picks", format_func=label,
+                               placeholder="Add a stock...",
+                               help="Pick at least 2 stocks. 🇰🇷 = Korea (.KS), 🇺🇸 = United States.")
+
+    # --- Card 2: benchmark and period
+    with st.container(border=True):
+        group("calendar_month", "Compare & period", ui.KOREA)
+        bench = st.segmented_control("Benchmark", list(A.BENCHMARKS), key="bench", default="^GSPC",
+                                     format_func=lambda t: {"^GSPC": "🇺🇸 S&P 500", "^KS11": "🇰🇷 KOSPI"}[t],
+                                     help="The market index the portfolio is compared with.") or "^GSPC"
+        first, last = prices.index[0].date(), prices.index[-1].date()
+        period = st.segmented_control("Period", ["1Y", "2Y", "3Y", "5Y", "Custom"], default="5Y", key="period")
+        if period == "Custom":
+            dates = st.slider("Date range", key="dates", min_value=first, max_value=last, value=(first, last),
+                              format="YYYY-MM-DD")
+        else:
+            years = int((period or "5Y")[0])
+            start = max(first, (pd.Timestamp(last) - pd.DateOffset(years=years)).date())
+            dates = (start, last)
+
+    # --- Card 3: how the money is split
+    with st.container(border=True):
+        group("balance", "Strategy", ui.AMBER)
+        rule = st.segmented_control(
+            "Weighting rule", ["Equal weight", "Inverse volatility", "Custom (sliders)"], key="rule",
+            default="Equal weight",
+            format_func=lambda o: {"Equal weight": ":material/drag_handle: Equal",
+                                   "Inverse volatility": ":material/shield: Calm",
+                                   "Custom (sliders)": ":material/tune: Custom"}[o],
+            help="Equal: same amount in each stock. Calm (inverse volatility): calmer stocks get "
+                 "more money. Custom: set the weights yourself.") or "Equal weight"
+        custom = {}
+        if rule == "Custom (sliders)":
+            st.caption("Drag the sliders. Weights are rescaled to add up to 100%.")
+            for t in picks:
+                custom[t] = st.slider(label(t), 0, 100, 50, step=5, key=f"w_{t}")
+
+    # --- Card 4: how numbers are shown
+    with st.container(border=True):
+        group("palette", "Display", ui.USA)
+        currency = st.segmented_control(
+            "Currency", list(ui.CURRENCY), key="currency", default="USD",
+            format_func=lambda c: {"USD": "$ USD", "KRW": "₩ KRW", "Local": "Local"}[c],
+            help="USD: Korean stocks are converted with the daily USD/KRW rate, so you see what a "
+                 "dollar investor really earned (stock move + currency move). Local: each stock in its own "
+                 "currency, as in our report.") or "USD"
+        conv_name = st.segmented_control(
+            "Gain / loss colours", list(ui.CONVENTIONS), key="conv", default=list(ui.CONVENTIONS)[0],
+            format_func=lambda c: {"Global (green = up)": "🟢 Global", "Korean (red = up)": "🔴 Korean"}[c],
+            help="Global markets show gains in green. Korean markets show gains in red and losses in blue.") \
+            or list(ui.CONVENTIONS)[0]
+        fair_beta = st.toggle("Fair beta (home index)", value=True, key="fair_beta",
+                              help="On: Korean stocks vs KOSPI, US stocks vs S&P 500. The two markets trade at "
+                                   "different hours, so this is the fair comparison. Off: every stock vs the "
+                                   "selected benchmark.")
+    beta_mode = "Home index" if fair_beta else "Selected benchmark"
+    conv = ui.CONVENTIONS[conv_name]
     sym, invested, cur_label = ui.CURRENCY[currency]
     if fx is None and currency != "Local":
         st.warning("FX file missing, showing local currency.")
         currency, sym, invested, cur_label = "Local", *ui.CURRENCY["Local"]
 
-    st.selectbox("Quick pick", list(PRESETS), key="preset", index=0, on_change=apply_preset,
-                 help="Fills the stock list below in one click. You can still edit it.")
-    if "picks" not in st.session_state:
-        st.session_state.picks = ALL_STOCKS
-    picks = st.multiselect("Stocks", ALL_STOCKS, key="picks", format_func=label,
-                           help="Pick at least 2 stocks. 🇰🇷 = Korea (.KS), 🇺🇸 = United States.")
-
-    bench = st.selectbox("Benchmark", list(A.BENCHMARKS), key="bench", format_func=lambda t: A.BENCHMARKS[t],
-                         help="The market index the portfolio is compared with.")
-
-    first, last = prices.index[0].date(), prices.index[-1].date()
-    period = st.segmented_control("Period", ["1Y", "2Y", "3Y", "5Y", "Custom"], default="5Y", key="period")
-    if period == "Custom":
-        dates = st.slider("Date range", key="dates", min_value=first, max_value=last, value=(first, last),
-                          format="YYYY-MM-DD")
-    else:
-        years = int((period or "5Y")[0])
-        start = max(first, (pd.Timestamp(last) - pd.DateOffset(years=years)).date())
-        dates = (start, last)
-
-    rule = st.radio("Weighting rule", key="rule", options=["Equal weight", "Inverse volatility", "Custom (sliders)"],
-                    help="Inverse volatility gives calmer stocks more money.")
-    custom = {}
-    if rule == "Custom (sliders)":
-        st.caption("Drag the sliders. Weights are rescaled to add up to 100%.")
-        for t in picks:
-            custom[t] = st.slider(label(t), 0, 100, 50, step=5, key=f"w_{t}")
-
-    with st.expander(":material/settings: More settings"):
-        beta_mode = st.radio("Beta measured against", key="beta_mode", options=
-                             ["Home index (KR→KOSPI, US→S&P 500)", "Selected benchmark"],
-                             help="Korean and US markets trade at different hours, so the home index is fairer.")
-        conv_name = st.radio("Gain / loss colours", list(ui.CONVENTIONS), key="conv",
-                             help="Global markets show gains in green. Korean markets show gains in red "
-                                  "and losses in blue.")
-    conv = ui.CONVENTIONS[conv_name]
-
-    st.divider()
-    st.caption(f"Assumptions: risk-free rate {A.RISK_FREE:.0%}, {A.TRADING_DAYS} trading days/year, "
-               f"returns in {cur_label}, daily rebalancing, no fees or taxes. "
-               "Data: Yahoo Finance (adjusted close).")
+    st.markdown(f"""<div class="sb-foot">
+      <div>{ui.icon('info')} Risk-free rate {A.RISK_FREE:.0%} · {A.TRADING_DAYS} trading days/yr</div>
+      <div>{ui.icon('sync_alt')} Daily rebalancing · no fees or taxes</div>
+      <div>{ui.icon('database')} Data: Yahoo Finance (adjusted close)</div>
+      <div class="sb-team">Team 6 · Python Panthers · Sejong University</div>
+    </div>""", unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------------------
@@ -179,7 +210,7 @@ start_d, end_d = r.index[0].date(), r.index[-1].date()
 st.markdown(ui.hero(
     "📈 Panthers Portfolio Dashboard",
     "Korea vs US tech since COVID: how would this mix of stocks have performed? "
-    "Change stocks, weights, dates and currency on the left; every number updates.",
+    "Change stocks, weights, dates and currency in the side menu; every number updates.",
     [f"{ui.icon('calendar_month')} {start_d:%b %Y} → {end_d:%b %Y}",
      f"{ui.icon('stacked_line_chart')} {len(picks)} stocks · {rule}",
      f"{ui.icon('payments')} {cur_label}",
@@ -188,7 +219,7 @@ st.markdown(ui.hero(
 
 def vs(diff, good_if_higher=True, fmt="{:+.1f} pts", text=None):
     good = (diff >= 0) if good_if_higher else (diff <= 0)
-    return ui.badge(text or fmt.format(diff), good, conv) + f" vs {bench_name}"
+    return ui.badge(text or fmt.format(diff), good, conv) + f' <span class="vs">vs {bench_name}</span>'
 
 
 total_p, total_b = g_port.iloc[-1] - 1, g_bench.iloc[-1] - 1
@@ -318,9 +349,10 @@ with tabs[0]:
         else:
             st.plotly_chart(ui.empty_fig("Pick at least one Korean and one US stock to compare the markets."),
                             width="stretch")
-    if kr and us and currency == "KRW":
-        st.caption("Currency matters: in KRW, US stocks also gained (or lost) from the dollar's move against the won. "
-                   "Switch the currency in the sidebar to see the difference.")
+    if kr and us and currency != "Local":
+        moved = "Korean stocks also gained (or lost) from the won's move against the dollar" if currency == "USD" \
+            else "US stocks also gained (or lost) from the dollar's move against the won"
+        st.caption(f"Currency matters: in {currency}, {moved}. Switch the currency in the sidebar to see the difference.")
 
 # --- Tab 2: Stocks --------------------------------------------------------------
 with tabs[1]:
