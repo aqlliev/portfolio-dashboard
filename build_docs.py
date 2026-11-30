@@ -371,6 +371,6 @@ if __name__ == "__main__":
     (ROOT / "report" / "report.md").write_text(to_markdown(report, "figures/"), encoding="utf-8")
     pages = report_pdf(report, ROOT / "report" / "report.pdf")
     (ROOT / "slides" / "slides.md").write_text(
-        f"# Slide outline (12-minute talk)\n\n" + slides_markdown(slides), encoding="utf-8")
+        "# Slide outline (12-minute talk)\n\n" + slides_markdown(slides), encoding="utf-8")
     n = slides_pdf(slides, ROOT / "slides" / "slides.pdf")
     print(f"report/report.pdf: {pages} pages | slides/slides.pdf: {n} slides")

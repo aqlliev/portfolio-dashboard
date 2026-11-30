@@ -205,11 +205,6 @@ def to_long(px):
     return long.merge(sector_table(), on="ticker", how="left")
 
 
-def monthly_returns(px):
-    """Time-based analysis: resample daily prices to month-end, then % change."""
-    return px.resample("ME").last().pct_change().dropna()
-
-
 # ---------------------------------------------------------------------------
 # 4. Risk measures
 # ---------------------------------------------------------------------------

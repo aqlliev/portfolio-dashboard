@@ -13,7 +13,7 @@ You need Python 3.10 or newer.
 # 1. install the libraries (a virtual environment is recommended)
 python -m venv .venv
 .venv\Scripts\activate          # Windows   (macOS/Linux: source .venv/bin/activate)
-pip install -r requirements.txt
+pip install -r requirements-dev.txt   # app + notebook + PDF builder (the app alone needs only requirements.txt)
 
 # 2. open the dashboard
 streamlit run app/streamlit_app.py
@@ -49,6 +49,8 @@ python build_docs.py
 | `slides/` | `slides.md` (outline), `slides.pdf` (12 slides) |
 | `ai_log.md` | AI-use log **template**, to be filled in by the team |
 | `contribution_sheet.md` | Contribution sheet, **unsigned** |
+| `docs/claude_build_prompt.md` | The prompt we gave Claude Code to scaffold the project (evidence for the AI-use log) |
+| `requirements.txt` / `requirements-dev.txt` | Libraries for the app / extra libraries for the notebook and the PDF builder |
 
 ## Assumptions
 

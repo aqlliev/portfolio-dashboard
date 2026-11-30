@@ -1,6 +1,16 @@
+# Python
 .venv/
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
+
+# Secrets
 .streamlit/secrets.toml
 .env
+
+# Editors and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
