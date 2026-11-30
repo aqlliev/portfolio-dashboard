@@ -1,16 +1,18 @@
 """
-build_docs.py - builds the report and the slide deck from the real data.
+build_docs.py - builds the written report from the real data.
 
     python build_docs.py
 
-Writes report/report.md + report/report.pdf and slides/slides.md + slides/slides.pdf.
+Writes report/report.md + report/report.pdf (the slide deck is built by slides/build_slides.js).
 Every number is computed by analysis.py at build time (nothing typed in by hand).
 Charts come from report/figures/, which the notebook creates. Run the notebook first.
+Results are in US dollars (Korean prices converted with the daily USD/KRW rate), like the dashboard.
 """
 from pathlib import Path
 
 import pandas as pd
 from fpdf import FPDF
+from PIL import Image
 
 import analysis as A
 
@@ -24,8 +26,8 @@ COURSE = "Programming for Business Analytics (400244-001), instructor Otabek Jur
 # ---------------------------------------------------------------------------
 # 1. Compute everything
 # ---------------------------------------------------------------------------
-prices, r, clean_log, outliers = A.load_clean()
-F = A.findings(r)
+prices, r, r_local, clean_log, outliers = A.load_clean()
+F = A.findings(r, r_local)
 S = A.stock_summary(r)                       # stocks AND indices
 K, TK, B = F["kpi"], F["tech_kpi"], F["betas"]
 stocks = F["stocks"]
@@ -39,7 +41,9 @@ s0 = F["kr"][0]
 beat = [t for t in stocks if S.loc[t, "total return"] > S.loc[A.home_benchmark(t), "total return"]]
 tt = F["train_test"]
 stable = [A.name(t) for t in tt.index if tt.loc[t, "R2 test"] > 0.3]
-roll = pd.DataFrame({"KOSPI": A.rolling_vol(r["^KS11"]), "S&P 500": A.rolling_vol(r["^GSPC"])}).dropna()
+roll = pd.DataFrame({"KOSPI": A.rolling_vol(r["^KS11"]), "S&P 500": A.rolling_vol(r["^GSPC"])}).dropna()   # same as the notebook chart (USD)
+fx = A.load_fx()
+fx0, fx1 = fx.loc[prices.index[0]:].iloc[0], fx.loc[:prices.index[-1]].iloc[-1]
 recs = A.recommendations(F)
 pct = lambda x: f"{x:.1%}"
 
@@ -74,45 +78,68 @@ def table_clean():
 # ---------------------------------------------------------------------------
 # 2. Report content as a list of blocks (rendered to both Markdown and PDF)
 # ---------------------------------------------------------------------------
+SOURCES = [
+    ("Yahoo Finance via yfinance: daily adjusted close prices and USD/KRW (ticker KRW=X)", "https://finance.yahoo.com"),
+    ("Korea Herald, 28 Jul 2026: Kospi plunges 10.8% in 'war-level' shock", "https://mbiz.heraldcorp.com/article/10823181"),
+    ("Edaily, 28 Jul 2026: KOSPI closes down 10.84% on 'Black Tuesday'", "https://en.edaily.co.kr/news/eda202607285659/"),
+    ("Korea Herald, 31 Jul 2026: Kospi surges record 17.9% in single day", "https://mbiz.heraldcorp.com/article/10827340"),
+    ("Korea Times, 31 Jul 2026: KOSPI rockets 18% in record-breaking rally",
+     "https://koreatimes.co.kr/economy/20260731/kospi-rockets-18-in-record-breaking-rally"),
+    ("Live dashboard", "https://panthers-portfolio-dashboard.streamlit.app/"),
+]
+
 report = [
     ("title", TITLE),
     ("p", f"Team 6, Python Panthers: {TEAM}. {COURSE}."),
     ("p", f"Data: Yahoo Finance daily adjusted prices, {F['start']} to {F['end']} ({F['days']} trading days). "
-          "Educational analysis of historical data, not investment advice."),
+          "All results in US dollars. Educational analysis of historical data, not investment advice."),
+    ("kpis", [(money(eq["$1,000 becomes"]), "what $1,000 in the equal-weight portfolio became"),
+              (money(spx["$1,000 becomes"]), "the same $1,000 in the S&P 500"),
+              (f"{eq['Sharpe']:.2f}", f"Sharpe ratio (S&P 500: {spx['Sharpe']:.2f})"),
+              (pct(eq["Max drawdown"]), f"worst fall (S&P 500: {pct(spx['Max drawdown'])})")]),
 
-    ("h", "1. Business question"),
+    ("h", "1. The client's question and our answer"),
     ("p", "We act as junior analysts at an investment advisory firm. A client asks how a mix of Korean and US stocks "
-          "would have performed over the last five years, and how risky it was. Our story compares Korean tech "
-          "(Samsung Electronics, SK Hynix, Naver) with US tech (Apple, Nvidia, Microsoft), and adds KB Financial, "
+          "would have performed over the last five years, and how risky it was. We compare Korean tech "
+          "(Samsung Electronics, SK Hynix, Naver) with US tech (Apple, Nvidia, Microsoft), and add KB Financial, "
           "JPMorgan Chase and Exxon Mobil for sector diversification: 9 stocks, 3 sectors, 2 markets, benchmarked "
-          "against the S&P 500 and KOSPI. We answer: (1) performance vs the benchmark, (2) volatility and maximum "
-          "drawdown, (3) correlation and diversification, (4) an equal-weight portfolio vs the benchmark, and "
-          "(5) when risk rose. The required model is beta, estimated by linear regression."),
-    ("p", f"Assumptions: risk-free rate {A.RISK_FREE:.0%} per year; {A.TRADING_DAYS} trading days per year; returns in "
-          "local currency (KRW for Korean stocks, USD for US stocks, no currency conversion); daily rebalancing; "
-          "no fees or taxes."),
+          "against the S&P 500 and KOSPI. The short answer:"),
+    ("bullets", [
+        f"{tech_winner} came out ahead: $1,000 in an equal-weight Korean tech basket became {money(kt['$1,000 becomes'])}, "
+        f"in US tech {money(ut['$1,000 becomes'])}.",
+        f"Mixing both markets worked better than either alone: the 9-stock equal-weight portfolio turned $1,000 into "
+        f"{money(eq['$1,000 becomes'])} ({pct(eq['Annual return'])} a year), against {money(spx['$1,000 becomes'])} "
+        f"for the S&P 500, with a similar level of risk ({pct(eq['Volatility'])} vs {pct(spx['Volatility'])} volatility).",
+        f"Korean and US stocks barely move together on the same day (correlation {F['corr_kr_us']:.2f}), which is why "
+        "the mix was smooth even though most single stocks were very volatile.",
+        f"The ride was not calm: the portfolio fell {pct(eq['Max drawdown'])} at its worst, and single stocks swung far "
+        f"more ({A.name(most_vol)}: {pct(S.loc[most_vol, 'volatility'])} a year).",
+    ]),
+    ("p", f"Assumptions: risk-free rate {A.RISK_FREE:.0%} a year; {A.TRADING_DAYS} trading days a year; daily "
+          "rebalancing; no fees or taxes. Returns are in US dollars: Korean prices are converted with the daily "
+          f"USD/KRW rate, which moved from {fx0:,.0f} to {fx1:,.0f} won per dollar over the period. Beta uses "
+          "local-currency returns, so currency swings do not blur how a stock moves with its own market."),
 
     ("h", "2. Data and cleaning"),
-    ("p", f"We downloaded {len(A.STOCKS)} stocks and 2 indices with yfinance and saved them to data/prices.csv, so the "
-          "analysis still runs if the download fails. Korean and US markets have different holidays, and the latest "
-          "row was incomplete, so we cleaned the data in eight logged steps. We also melted the wide price table "
-          "into long format and merged a sector table (to group by market and sector), and resampled to monthly "
-          "returns for the time-based analysis."),
+    ("p", f"We downloaded {len(A.STOCKS)} stocks and 2 indices with yfinance and saved them to data/prices.csv (plus "
+          "data/fx_usdkrw.csv for the exchange rate), so the analysis still runs if the download fails. Korean and US "
+          "markets have different holidays, and the latest row was incomplete, so we cleaned the data in eight logged "
+          "steps. We also melted the wide price table into long format and merged a sector table (to group by market "
+          "and sector), and resampled to monthly returns for the time-based analysis."),
     ("table", table_clean()),
     ("p", f"Outlier check: {len(outliers)} daily moves larger than 25% were flagged. In each case the home index also "
-          "moved strongly that day, so these were real market-wide moves and we kept them. Deleting them would "
-          "understate risk. One data-quality note: Yahoo reports an identical SK Hynix price on 15-17 March 2022 "
-          "although KOSPI moved, probably a provider glitch affecting two daily returns."),
+          "moved strongly that day, so these were real market-wide moves and we kept them; deleting them would "
+          "understate risk. Data-quality note: Yahoo reports an identical SK Hynix price on 15-17 March 2022 although "
+          "KOSPI moved, probably a provider glitch affecting two daily returns."),
 
     ("h", "3. Q1: Performance over five years"),
-    ("img", "01_growth_lines.png", f"Growth of $1,000 per stock (log scale). {A.name(best)} turned $1,000 into "
-            f"{money(1000 * (1 + S.loc[best, 'total return']))}; {A.name(worst)} shrank it to "
+    ("img", "01_growth_lines.png", f"Growth of $1,000 per stock (log scale, US dollars). {A.name(best)} turned $1,000 "
+            f"into {money(1000 * (1 + S.loc[best, 'total return']))}; {A.name(worst)} shrank it to "
             f"{money(1000 * (1 + S.loc[worst, 'total return']))}."),
-    ("p", f"{len(beat)} of {len(stocks)} stocks beat their home index. The headline comparison: $1,000 in an equal-weight "
-          f"Korean tech basket became {money(kt['$1,000 becomes'])} (volatility {pct(kt['Volatility'])}), while US tech "
-          f"became {money(ut['$1,000 becomes'])} (volatility {pct(ut['Volatility'])}). {tech_winner} came out ahead, "
-          f"but the spread inside Korea was huge: {A.name(best)} returned {S.loc[best, 'total return']:+.0%} while "
-          f"{A.name(worst)} returned {S.loc[worst, 'total return']:+.0%}."),
+    ("p", f"{len(beat)} of {len(stocks)} stocks beat their home index. The spread inside Korea was huge: "
+          f"{A.name(best)} returned {S.loc[best, 'total return']:+.0%} while {A.name(worst)} returned "
+          f"{S.loc[worst, 'total return']:+.0%}. That spread is the first argument for holding several stocks "
+          "rather than betting on one."),
     ("table", table_stocks()),
 
     ("h", "4. Q2: Volatility and maximum drawdown"),
@@ -120,17 +147,17 @@ report = [
           f"a previous peak, computed with a function we wrote ourselves (it walks through the series once, keeping "
           f"the running peak). {A.name(most_vol)} was the most volatile stock ({pct(S.loc[most_vol, 'volatility'])} a "
           f"year, worst drawdown {pct(S.loc[most_vol, 'max drawdown'])}); {A.name(least_vol)} was the calmest "
-          f"({pct(S.loc[least_vol, 'volatility'])}). The S&P 500's volatility was {pct(spx['Volatility'])}."),
+          f"({pct(S.loc[least_vol, 'volatility'])}). The S&P 500's volatility was {pct(spx['Volatility'])}, and the "
+          f"equal-weight portfolio's worst drawdown was {pct(eq['Max drawdown'])} against {pct(spx['Max drawdown'])} "
+          "for the S&P 500."),
     ("img", "04_vol_drawdown_bar.png", "Annual volatility and maximum drawdown per stock."),
-    ("img", "07_drawdown_area.png", f"Drawdown of the equal-weight portfolio vs the S&P 500. Worst portfolio drawdown: "
-            f"{pct(eq['Max drawdown'])} vs {pct(spx['Max drawdown'])}."),
 
     ("h", "5. Q3: How closely do the stocks move together?"),
-    ("img", "08_correlation_heatmap.png", "Correlation of daily returns."),
+    ("img", "08_correlation_heatmap.png", "Correlation of daily returns (US dollars)."),
     ("p", f"Stocks move mostly with their own market: average correlation is {F['corr_within_kr']:.2f} among Korean stocks "
           f"and {F['corr_within_us']:.2f} among US stocks, but only {F['corr_kr_us']:.2f} across the two markets. Part of "
           "this is real (different economies, currencies, investors) and part is time zones: Seoul closes before New "
-          "York opens, so Korea reacts to US news the next day. For a client, the low cross-market correlation means "
+          "York opens, so Korea reacts to US news the next day. For the client, the low cross-market correlation means "
           "Korean and US stocks rarely fall on the same day, which makes a mixed portfolio smoother."),
 
     ("h", "6. Q4: Equal-weight portfolio vs the benchmark"),
@@ -138,9 +165,9 @@ report = [
             f"S&P 500 {money(spx['$1,000 becomes'])}, KOSPI {money(ksp['$1,000 becomes'])}."),
     ("table", table_kpi()),
     ("p", f"The equal-weight portfolio returned {pct(eq['Annual return'])} a year with {pct(eq['Volatility'])} volatility, "
-          f"a Sharpe ratio of {eq['Sharpe']:.2f} against {spx['Sharpe']:.2f} for the S&P 500. Its volatility was close to "
-          f"the S&P 500's even though most individual stocks were far more volatile. That is diversification at work. "
-          "The inverse-volatility rule (stretch goal) gives calmer stocks more weight."),
+          f"a Sharpe ratio of {eq['Sharpe']:.2f} against {spx['Sharpe']:.2f} for the S&P 500. Its volatility stayed close "
+          "to the S&P 500's even though most individual stocks were far more volatile: diversification at work. The "
+          "inverse-volatility rule (stretch goal) gives calmer stocks more weight and trades some return for less risk."),
 
     ("h", "7. Required model: beta"),
     ("p", "Beta is the slope of a linear regression (scikit-learn LinearRegression) of a stock's daily returns on its "
@@ -151,91 +178,69 @@ report = [
             "returns against its index, with the fitted regression line."),
     ("p", f"Why the home index matters: {A.name(s0)}'s beta is {B.loc[s0, 'beta']:.2f} against KOSPI but only "
           f"{F['betas_vs_spx'].loc[s0, 'beta']:.2f} against the S&P 500 on the same calendar date, because the two "
-          f"markets are not open at the same time. Train/test check: fitting beta on the first 80% of days, the line "
+          "markets are never open at the same time. Train/test check: fitting beta on the first 80% of days, the line "
           f"still explained more than 30% of daily moves in the last 20% for {len(stable)} of {len(tt)} stocks "
-          f"({', '.join(stable)}). For the others, the link to the market changed in the final year, so a single beta "
+          f"({', '.join(stable)}). For the others the link to the market changed in the final year, so a single beta "
           "should be used with caution."),
 
     ("h", "8. Q5 (extra credit): When did risk rise?"),
     ("img", "13_rolling_vol.png", f"60-day rolling volatility. KOSPI peaked at {roll['KOSPI'].max():.0%} "
-            f"({roll['KOSPI'].idxmax().date()}); S&P 500 at {roll['S&P 500'].max():.0%} ({roll['S&P 500'].idxmax().date()})."),
-    ("p", "We matched risk spikes to well-documented events and checked each date against our own data: the June 2022 "
-          "bear market and the Fed's 0.75-point hike, the August 5, 2024 yen carry-trade sell-off (KOSPI "
-          f"{r.loc['2024-08-05', '^KS11']:+.1%} that day), the January 27, 2025 DeepSeek sell-off (Nvidia "
-          f"{r.loc['2025-01-27', 'NVDA']:+.1%}), and the April 2025 US tariff shock (S&P 500 "
-          f"{r.loc['2025-04-03', '^GSPC']:+.1%} on April 3, {r.loc['2025-04-09', '^GSPC']:+.1%} on the April 9 pause). "
-          "The largest spikes in 2026 are not yet matched to a verified event. We mark them 'to verify' rather "
-          "than guess."),
+            f"({roll['KOSPI'].idxmax():%d %b %Y}); S&P 500 at {roll['S&P 500'].max():.0%} "
+            f"({roll['S&P 500'].idxmax():%d %b %Y})."),
+    ("p", "We matched risk spikes to well-documented events and checked each date against our own data (local-currency "
+          "returns): the June 2022 bear market and the Fed's 0.75-point hike, the 5 August 2024 yen carry-trade sell-off "
+          f"(KOSPI {r_local.loc['2024-08-05', '^KS11']:+.1%} that day), the 27 January 2025 DeepSeek sell-off (Nvidia "
+          f"{r_local.loc['2025-01-27', 'NVDA']:+.1%}), and the April 2025 US tariff shock (S&P 500 "
+          f"{r_local.loc['2025-04-03', '^GSPC']:+.1%} on 3 April, {r_local.loc['2025-04-09', '^GSPC']:+.1%} on the "
+          "9 April pause). The biggest spike of the whole period came in July 2026: KOSPI fell "
+          f"{r_local.loc['2026-07-28', '^KS11']:.1%} on 28 July ('Black Tuesday', chip stocks sold on AI peak-out fears) "
+          f"and then posted its largest one-day gain on record, {r_local.loc['2026-07-31', '^KS11']:+.1%}, on 31 July. "
+          "Our data matches the closing moves reported by the Korea Herald, Edaily and the Korea Times (see Sources)."),
 
-    ("h", "9. Recommendations"),
+    ("h", "9. The Portfolio Dashboard"),
+    ("p", "The Streamlit dashboard lets the client test their own mix: pick stocks (or a quick preset such as Korea only), "
+          "choose the benchmark, the period (1 to 5 years or custom), the weighting rule (equal, inverse volatility or "
+          "custom sliders) and the currency (US dollar, Korean won or local). Every number updates: KPI cards with "
+          "benchmark comparisons, plain-English key insights, a stock board with one card per company, a full "
+          "scorecard (Sharpe, Sortino, Calmar, VaR, best and worst day), risk, correlation and beta tabs, a glossary "
+          f"and a CSV download. With the default settings, $10,000 grows to {money(10 * eq['$1,000 becomes'])}, the same "
+          "result as in this report. Live link: panthers-portfolio-dashboard.streamlit.app"),
+    ("img", "16_dashboard_overview.png", "Dashboard overview: KPI cards, insight banner and the bottom tab bar."),
+
+    ("h", "10. Recommendations"),
     ("bullets", [f"{t}: {d}" for t, d in recs]),
     ("p", "Estimates use the past five years and assume daily rebalancing without costs. Past performance does not "
           "guarantee future results. Educational analysis, not investment advice."),
 
-    ("h", "10. Limitations"),
-    ("bullets", ["Local-currency returns: a US investor in Korean stocks would also have carried KRW/USD risk.",
+    ("h", "11. Limitations"),
+    ("bullets", ["Currency: results are for a US-dollar investor. A Korean investor (in won) would see different numbers; "
+                 "the dashboard can switch currency.",
                  "Hindsight bias: the nine stocks are large, well-known companies today.",
                  "Five years is roughly one market cycle; beta and correlation change over time.",
                  "No fees, taxes or slippage; daily rebalancing is a simplification."]),
+
+    ("h", "Sources"),
+    ("sources", SOURCES),
 ]
 
 
 # ---------------------------------------------------------------------------
-# 3. Slide content: (title, bullets, image or None)
+# 3. Renderers
 # ---------------------------------------------------------------------------
-slides = [
-    (TITLE, [f"Team 6, Python Panthers: {TEAM}", COURSE,
-             f"Data: Yahoo Finance, {F['start']} to {F['end']}", "Educational analysis, not investment advice"], None),
-    ("The client's question", ["We are junior analysts at an investment advisory firm",
-                               "Client: \"How would a mix of Korean and US stocks have done over 5 years, and how risky was it?\"",
-                               "9 stocks, 3 sectors (Tech, Finance, Energy), 2 markets, benchmarks S&P 500 and KOSPI",
-                               f"Assumptions: risk-free {A.RISK_FREE:.0%}, {A.TRADING_DAYS} days/yr, local currency"], None),
-    ("Data and cleaning: 8 logged steps", [f"{len(prices)} clean trading days after aligning KR and US calendars",
-                                          "Forward-fill gaps of 3 days or less (different holidays), drop incomplete last row",
-                                          f"{len(outliers)} moves > 25% flagged and kept (whole market moved)",
-                                          "Melt + merge with a sector table; monthly resample"], None),
-    ("Q1: Korea vs US tech", [f"KR tech basket: $1,000 -> {money(kt['$1,000 becomes'])}",
-                              f"US tech basket: $1,000 -> {money(ut['$1,000 becomes'])}",
-                              f"Best: {A.name(best)} {S.loc[best, 'total return']:+.0%}, worst: {A.name(worst)} "
-                              f"{S.loc[worst, 'total return']:+.0%}"], "01_growth_lines.png"),
-    ("Q2: Who was most volatile?", [f"{A.name(most_vol)}: {pct(S.loc[most_vol, 'volatility'])} volatility, "
-                                    f"max drawdown {pct(S.loc[most_vol, 'max drawdown'])}",
-                                    f"Calmest: {A.name(least_vol)} ({pct(S.loc[least_vol, 'volatility'])})",
-                                    "Max drawdown: our own hand-written function"], "04_vol_drawdown_bar.png"),
-    ("Q3: Correlation and diversification", [f"Within Korea {F['corr_within_kr']:.2f}, within US {F['corr_within_us']:.2f}",
-                                             f"Korea vs US only {F['corr_kr_us']:.2f}: rarely fall on the same day",
-                                             "Partly time zones: Seoul closes before New York opens"],
-     "08_correlation_heatmap.png"),
-    ("Q4: The money chart", [f"Equal-weight portfolio: $1,000 -> {money(eq['$1,000 becomes'])}",
-                             f"S&P 500: {money(spx['$1,000 becomes'])}, KOSPI: {money(ksp['$1,000 becomes'])}",
-                             f"Sharpe {eq['Sharpe']:.2f} vs {spx['Sharpe']:.2f} (S&P 500)"], "09_money_chart.png"),
-    ("Beta: who moves harder than the market?", [f"{A.name(hb)}: beta {B.loc[hb, 'beta']:.2f} -> moves ~{B.loc[hb, 'beta']:.1f}% "
-                                                 "when the market moves 1%",
-                                                 f"{A.name(lb)}: beta {B.loc[lb, 'beta']:.2f} (dampens the market)",
-                                                 "Linear regression of daily returns on the home index"], "11_beta.png"),
-    ("Why the home index matters", [f"{A.name(s0)}: beta {B.loc[s0, 'beta']:.2f} vs KOSPI, "
-                                    f"{F['betas_vs_spx'].loc[s0, 'beta']:.2f} vs S&P 500",
-                                    "Different trading hours make same-day comparison misleading",
-                                    f"Train/test (80/20): beta held up for {len(stable)} of {len(tt)} stocks"],
-     "12_beta_timezone.png"),
-    ("Q5: When did risk rise?", ["Verified: June 2022 Fed hike, Aug 2024 yen carry unwind, Apr 2025 tariff shock",
-                                 "2026 spikes: marked 'to verify', not guessed"], "13_rolling_vol.png"),
-    ("Recommendations", [f"{t}: {d}" for t, d in recs[:3]], None),
-    ("Live demo and conclusion", ["Streamlit dashboard: pick stocks, weights, dates, benchmark",
-                                  f"Answer: {tech_winner} won, but a KR + US mix beat both baskets "
-                                  f"({money(eq['$1,000 becomes'])}) with lower risk",
-                                  "Diversify across markets, cap high-beta names",
-                                  "Educational analysis, not investment advice"], None),
-]
+FONT_DIR = ROOT / "assets" / "fonts"          # Inter, the dashboard's font (SIL Open Font License)
+INK, MUTED, ACCENT = (24, 24, 27), (82, 82, 91), (37, 125, 224)
 
 
-# ---------------------------------------------------------------------------
-# 4. Renderers
-# ---------------------------------------------------------------------------
+def find_inter():
+    """Use the Inter font from assets/fonts (same as the dashboard); fall back to Helvetica if it is missing."""
+    files = {s: FONT_DIR / f"Inter-{s}.ttf" for s in ("Regular", "Bold", "Italic")}
+    return files if all(f.exists() for f in files.values()) else None
+
+
 def latin(text):
-    """The built-in PDF fonts only know Latin-1, so swap a few special characters."""
+    """The built-in PDF fonts only know Latin-1, so swap a few special characters (fallback only)."""
     for a, b in {"→": "->", "−": "-", "–": "-", "—": "-", "’": "'", "“": '"',
-                 "”": '"', "≤": "<=", "²": "2", "β": "beta"}.items():
+                 "”": '"', "≤": "<=", "²": "2", "β": "beta", "₩": "KRW "}.items():
         text = text.replace(a, b)
     return text.encode("latin-1", "replace").decode("latin-1")
 
@@ -252,6 +257,10 @@ def to_markdown(blocks, img_prefix):
             out.append(b[1] + "\n")
         elif kind == "bullets":
             out.append("\n".join(f"- {x}" for x in b[1]) + "\n")
+        elif kind == "kpis":
+            out.append("\n".join(f"- **{v}** {lbl}" for v, lbl in b[1]) + "\n")
+        elif kind == "sources":
+            out.append("\n".join(f"- [{t}]({u})" for t, u in b[1]) + "\n")
         elif kind == "img":
             out.append(f"![{b[2]}]({img_prefix}{b[1]})\n\n*{b[2]}*\n")
         elif kind == "table":
@@ -263,103 +272,131 @@ def to_markdown(blocks, img_prefix):
 
 
 class Report(FPDF):
+    font_name = "Helvetica"
+
+    def txt(self, text):
+        return text if self.font_name == "Inter" else latin(text)
+
     def footer(self):
         self.set_y(-12)
-        self.set_font("Helvetica", "I", 8)
-        self.cell(0, 8, f"Team 6 Python Panthers  |  page {self.page_no()}", align="C")
+        self.set_font(self.font_name, "I", 8)
+        self.set_text_color(*MUTED)
+        self.cell(0, 8, self.txt(f"Team 6 · Python Panthers  |  Korea vs US tech since COVID  |  page {self.page_no()}"),
+                  align="C")
 
 
 def report_pdf(blocks, path):
     pdf = Report(format="A4")
-    pdf.set_margins(16, 14, 16)
+    fonts = find_inter()
+    if fonts:
+        pdf.add_font("Inter", "", str(fonts["Regular"]))
+        pdf.add_font("Inter", "B", str(fonts["Bold"]))
+        pdf.add_font("Inter", "I", str(fonts["Italic"]))
+        pdf.font_name = "Inter"
+    F_ = pdf.font_name
+    T = pdf.txt
+    pdf.set_margins(18, 16, 18)
     pdf.set_auto_page_break(True, margin=16)
     pdf.add_page()
-    for b in blocks:
+    W = 210 - 36
+
+    def img_size(name):
+        """Width on the page (mm) and the matching height, from the picture's own aspect ratio."""
+        w = 104 if "heatmap" in name else (150 if "dashboard" in name else 136)
+        with Image.open(FIG / name) as im:
+            return w, w * im.height / im.width
+
+    for n, b in enumerate(blocks):
         kind = b[0]
+        nxt = blocks[n + 1] if n + 1 < len(blocks) else None
         if kind == "title":
-            pdf.set_font("Helvetica", "B", 15)
-            pdf.multi_cell(0, 7, latin(b[1]), new_x="LMARGIN", new_y="NEXT")
+            pdf.set_font(F_, "B", 17)
+            pdf.set_text_color(*INK)
+            pdf.multi_cell(0, 8, T(b[1]), new_x="LMARGIN", new_y="NEXT")
             pdf.ln(1)
         elif kind == "h":
-            if pdf.get_y() > 215:             # don't leave a heading alone at the bottom of a page
+            room = 297 - 16 - pdf.get_y()
+            need = 40                         # keep a heading with the start of what follows it
+            if nxt and nxt[0] == "img" and (FIG / nxt[1]).exists():
+                need = img_size(nxt[1])[1] + 22
+            if room < need:
                 pdf.add_page()
-            pdf.ln(2)
-            pdf.set_font("Helvetica", "B", 12)
-            pdf.set_text_color(20, 60, 120)
-            pdf.multi_cell(0, 6, latin(b[1]), new_x="LMARGIN", new_y="NEXT")
-            pdf.set_text_color(0, 0, 0)
+            pdf.ln(3)
+            pdf.set_font(F_, "B", 12.5)
+            pdf.set_text_color(*INK)
+            pdf.multi_cell(0, 6.5, T(b[1]), new_x="LMARGIN", new_y="NEXT")
+            pdf.ln(0.5)
         elif kind == "p":
-            pdf.set_font("Helvetica", "", 9.5)
-            pdf.multi_cell(0, 4.6, latin(b[1]), new_x="LMARGIN", new_y="NEXT")
-            pdf.ln(1)
+            pdf.set_font(F_, "", 9.5)
+            pdf.set_text_color(*INK)
+            pdf.multi_cell(0, 4.8, T(b[1]), new_x="LMARGIN", new_y="NEXT")
+            pdf.ln(1.2)
         elif kind == "bullets":
-            pdf.set_font("Helvetica", "", 9.5)
+            pdf.set_font(F_, "", 9.5)
+            pdf.set_text_color(*INK)
             for x in b[1]:
-                pdf.multi_cell(0, 4.6, latin("- " + x), new_x="LMARGIN", new_y="NEXT")
+                y = pdf.get_y()
+                pdf.set_fill_color(*ACCENT)
+                pdf.ellipse(pdf.l_margin + 1, y + 1.7, 1.4, 1.4, style="F")
+                pdf.set_x(pdf.l_margin + 5)
+                pdf.multi_cell(W - 5, 4.8, T(x), new_x="LMARGIN", new_y="NEXT")
                 pdf.ln(0.8)
+            pdf.ln(0.5)
+        elif kind == "kpis":                  # row of stat cards under the title
+            pdf.ln(2)
+            n, gap = len(b[1]), 4
+            cw = (W - gap * (n - 1)) / n
+            y = pdf.get_y()
+            for i, (val, lbl) in enumerate(b[1]):
+                x = pdf.l_margin + i * (cw + gap)
+                pdf.set_fill_color(245, 245, 244)
+                pdf.set_draw_color(231, 229, 228)
+                pdf.rect(x, y, cw, 22, style="DF", round_corners=True, corner_radius=2.5)
+                pdf.set_xy(x + 3.5, y + 3)
+                pdf.set_font(F_, "B", 15)
+                pdf.set_text_color(*INK)
+                pdf.cell(cw - 7, 7, T(val))
+                pdf.set_xy(x + 3.5, y + 11)
+                pdf.set_font(F_, "", 7.5)
+                pdf.set_text_color(*MUTED)
+                pdf.multi_cell(cw - 7, 3.4, T(lbl), align="L")
+            pdf.set_y(y + 26)
         elif kind == "img":
             img = FIG / b[1]
             if img.exists():
-                w = 110 if "heatmap" in b[1] else 150      # square charts smaller
-                if pdf.get_y() > 190:
+                w, h = img_size(b[1])
+                if pdf.get_y() + h + 8 > 297 - 16:
                     pdf.add_page()
                 pdf.image(str(img), x=(210 - w) / 2, w=w)
-            pdf.set_font("Helvetica", "I", 8.5)
-            pdf.multi_cell(0, 4.2, latin("Figure: " + b[2]), new_x="LMARGIN", new_y="NEXT")
+            pdf.set_font(F_, "I", 8.5)
+            pdf.set_text_color(*MUTED)
+            pdf.multi_cell(0, 4.2, T("Figure: " + b[2]), new_x="LMARGIN", new_y="NEXT")
             pdf.ln(1.5)
         elif kind == "table":
             head, rows = b[1]
-            pdf.set_font("Helvetica", "", 7.5)
+            pdf.set_font(F_, "", 7.5)
+            pdf.set_text_color(*INK)
+            pdf.set_draw_color(231, 229, 228)
+            pdf.set_fill_color(255, 255, 255)
             widths = (6, 40, 80, 14, 14) if head[0] == "#" else None   # cleaning log: wide reason column
-            with pdf.table(text_align="LEFT", line_height=3.8, first_row_as_headings=True,
-                           col_widths=widths) as t:
+            with pdf.table(text_align="LEFT", line_height=4, first_row_as_headings=True, col_widths=widths,
+                           headings_style=__import__("fpdf").fonts.FontFace(emphasis="BOLD", fill_color=(244, 244, 245)),
+                           borders_layout="HORIZONTAL_LINES") as t:
                 for row in [head] + rows:
                     rr = t.row()
                     for cell in row:
-                        rr.cell(latin(cell))
-            pdf.ln(2)
+                        rr.cell(T(cell))
+            pdf.ln(2.5)
+        elif kind == "sources":
+            pdf.set_font(F_, "", 8.5)
+            for title, url in b[1]:
+                pdf.set_text_color(*INK)
+                pdf.multi_cell(0, 4.3, T(title), new_x="LMARGIN", new_y="NEXT")
+                pdf.set_text_color(*ACCENT)
+                pdf.multi_cell(0, 4.3, url, link=url, new_x="LMARGIN", new_y="NEXT")
+                pdf.ln(0.8)
     pdf.output(str(path))
     return pdf.page_no()
-
-
-def slides_markdown(slides):
-    out = []
-    for i, (title, bullets, img) in enumerate(slides, 1):
-        out.append(f"## Slide {i}: {title}\n")
-        out += [f"- {b}" for b in bullets]
-        if img:
-            out.append(f"\n![{title}](../report/figures/{img})")
-        out.append("\n---\n")
-    return "\n".join(out)
-
-
-def slides_pdf(slides, path):
-    pdf = FPDF(orientation="L", unit="mm", format=(190.5, 338.7))   # 16:9
-    pdf.set_auto_page_break(False)
-    for i, (title, bullets, img) in enumerate(slides, 1):
-        pdf.add_page()
-        pdf.set_fill_color(20, 40, 80)
-        pdf.rect(0, 0, 338.7, 24, "F")
-        pdf.set_text_color(255, 255, 255)
-        pdf.set_font("Helvetica", "B", 20 if i > 1 else 17)
-        pdf.set_xy(12, 6)
-        pdf.cell(0, 12, latin(title))
-        pdf.set_text_color(25, 25, 25)
-        text_w = 130 if img else 300
-        pdf.set_xy(14, 36)
-        pdf.set_font("Helvetica", "", 14 if img else 17)
-        for b in bullets:
-            pdf.set_x(14)
-            pdf.multi_cell(text_w, 7.5 if img else 9, latin("- " + b), new_x="LMARGIN", new_y="NEXT")
-            pdf.ln(3)
-        if img and (FIG / img).exists():
-            pdf.image(str(FIG / img), x=150, y=32, w=180)
-        pdf.set_font("Helvetica", "I", 9)
-        pdf.set_text_color(120, 120, 120)
-        pdf.set_xy(12, 180)
-        pdf.cell(0, 6, f"Team 6 Python Panthers  |  {i}/{len(slides)}")
-    pdf.output(str(path))
-    return len(slides)
 
 
 if __name__ == "__main__":
@@ -367,10 +404,6 @@ if __name__ == "__main__":
     if missing:
         print("Missing charts (run notebook/analysis.ipynb first):", missing)
     (ROOT / "report").mkdir(exist_ok=True)
-    (ROOT / "slides").mkdir(exist_ok=True)
     (ROOT / "report" / "report.md").write_text(to_markdown(report, "figures/"), encoding="utf-8")
     pages = report_pdf(report, ROOT / "report" / "report.pdf")
-    (ROOT / "slides" / "slides.md").write_text(
-        "# Slide outline (12-minute talk)\n\n" + slides_markdown(slides), encoding="utf-8")
-    n = slides_pdf(slides, ROOT / "slides" / "slides.pdf")
-    print(f"report/report.pdf: {pages} pages | slides/slides.pdf: {n} slides")
+    print(f"report/report.pdf: {pages} pages")

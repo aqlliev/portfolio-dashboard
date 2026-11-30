@@ -22,8 +22,12 @@ streamlit run app/streamlit_app.py
 #    or run it from the command line:
 jupyter nbconvert --to notebook --execute --inplace notebook/analysis.ipynb
 
-# 4. rebuild report.pdf and slides.pdf (after running the notebook, which saves the charts)
+# 4. rebuild the report (after running the notebook, which saves the charts)
 python build_docs.py
+
+# 5. rebuild the slide deck (needs Node.js with pptxgenjs, react, react-dom, react-icons, sharp)
+python slides/export_slide_data.py
+node slides/build_slides.js
 ```
 
 **Data.** `data/prices.csv` is already included, so everything works offline. To download fresh prices, set `REFRESH = True` in the notebook, or run `python -c "import analysis; analysis.download()"`. If the download fails, the code falls back to the CSV automatically.
@@ -42,11 +46,12 @@ python build_docs.py
 | `notebook/analysis.ipynb` | Business question, data loading, cleaning, analysis (Q1-Q5 + beta), 15 charts, recommendations, conclusions |
 | `app/streamlit_app.py` | Portfolio Dashboard: currency switch ($/₩/local), quick picks, stocks, benchmark, period buttons, weighting rule, KPI cards, key insights, stock cards, scorecard, yearly heatmap, risk, diversification, beta, glossary, CSV download |
 | `app/ui.py` | Dashboard look and feel: colour palette (chosen by job, colour-blind checked), CSS, cards, chart style |
-| `build_docs.py` | Builds `report/report.pdf` and `slides/slides.pdf` with numbers computed from the data |
+| `build_docs.py` | Builds `report/report.pdf` (and `report.md`) with every number computed from the data |
 | `data/prices.csv` | Cached daily adjusted close prices (232 KB) |
 | `data/fx_usdkrw.csv` | Daily USD/KRW rate (Yahoo `KRW=X`), used by the dashboard's currency switch |
-| `report/` | `report.md`, `report.pdf` (5 pages), `figures/` (charts saved by the notebook) |
-| `slides/` | `slides.md` (outline), `slides.pdf` (12 slides) |
+| `report/` | `report.pdf` (6 pages), `report.md`, `figures/` (charts saved by the notebook + a dashboard screenshot) |
+| `slides/` | `slides.pptx` (12 slides, presenter script in the speaker notes), `slides.pdf`, and the scripts that build them: `export_slide_data.py` (numbers) and `build_slides.js` (deck) |
+| `assets/fonts/` | Inter font used by the PDF report (SIL Open Font License) |
 | `ai_log.md` | AI-use log **template**, to be filled in by the team |
 | `contribution_sheet.md` | Contribution sheet, **unsigned** |
 | `docs/claude_build_prompt.md` | The prompt we gave Claude Code to scaffold the project (evidence for the AI-use log) |
@@ -56,8 +61,7 @@ python build_docs.py
 
 - Risk-free rate **3%** per year (for the Sharpe ratio)
 - **252** trading days per year (for annualising)
-- Notebook and report: returns in **local currency** (KRW for .KS stocks, USD for US stocks), no FX conversion
-- Dashboard: US dollars by default. Korean prices are converted with the daily USD/KRW rate, so returns include the currency move a dollar investor would have had. Switch to ₩ or local in the sidebar. Beta always uses local-currency returns.
+- Everything (notebook, report, slides, dashboard) in **US dollars** by default. Korean prices are converted with the daily USD/KRW rate, so returns include the currency move a dollar investor would have had. In the dashboard you can switch to ₩ or local currency. Beta always uses local-currency returns, so currency moves don't blur it.
 - Daily rebalancing to the target weights, no fees or taxes
 - Beta: Korean stocks against **KOSPI** and US stocks against the **S&P 500**. The markets trade at different hours, so same-day comparisons across them understate beta.
 

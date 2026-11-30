@@ -368,16 +368,30 @@ def shift_weight(weights, from_t, to_t, amount=0.20):
 # ---------------------------------------------------------------------------
 # 7. Convenience: everything at once (used by notebook, report and slides)
 # ---------------------------------------------------------------------------
-def load_clean():
-    """Load (or download) raw data, clean it, return (prices, returns, log, outliers)."""
+CURRENCY = "USD"    # the study's reporting currency (matches the dashboard's default)
+
+
+def load_clean(currency=CURRENCY):
+    """Load (or download) raw data, clean it, express it in one currency.
+
+    Returns (prices, returns, returns_local, log, outliers):
+      prices, returns  -> in `currency` (Korean prices converted with the daily USD/KRW rate)
+      returns_local    -> each stock in its own currency, used for beta (so FX moves don't blur it)
+    """
     raw = get_prices()
-    px, log, flags = clean(raw)
-    return px, daily_returns(px), log, flags
+    px_local, log, flags = clean(raw)
+    px = convert_prices(px_local, load_fx(), currency)
+    return px, daily_returns(px), daily_returns(px_local), log, flags
 
 
-def findings(r):
+def findings(r, r_local=None):
     """Compute every headline number of the story in one dict.
-    The report and slides insert these numbers, so nothing is typed in by hand."""
+    The report and slides insert these numbers, so nothing is typed in by hand.
+
+    r       : daily returns in the reporting currency (performance, risk, correlation, portfolios)
+    r_local : daily returns in local currency, used for beta (defaults to r)"""
+    if r_local is None:
+        r_local = r
     stocks = [t for t in STOCKS if t in r.columns]
     kr = [t for t in stocks if STOCKS[t][2] == "KR"]
     us = [t for t in stocks if STOCKS[t][2] == "US"]
@@ -388,8 +402,8 @@ def findings(r):
     f = {"start": r.index[0].date(), "end": r.index[-1].date(), "days": len(r),
          "stocks": stocks, "kr": kr, "us": us}
     f["summary"] = stock_summary(rs)
-    f["betas"] = beta_table(r)
-    f["betas_vs_spx"] = beta_table(r, "^GSPC")
+    f["betas"] = beta_table(r_local)
+    f["betas_vs_spx"] = beta_table(r_local, "^GSPC")
 
     # Portfolios
     w_eq = equal_weights(stocks)
@@ -433,7 +447,8 @@ def findings(r):
     f["shift_kpi"] = kpis(portfolio_returns(rs, w_shift))
 
     # Beta train/test sanity check for every stock vs its home index
-    f["train_test"] = pd.DataFrame({t: beta_train_test(r[t], r[home_benchmark(t)]) for t in stocks}).T
+    f["train_test"] = pd.DataFrame({t: beta_train_test(r_local[t], r_local[home_benchmark(t)])
+                                    for t in stocks}).T
     return f
 
 
