@@ -36,6 +36,11 @@ roll = {name: month_end(100 * A.rolling_vol(x).dropna()) for name, x in
         (("Equal-weight portfolio", F["port_eq"]), ("S&P 500", r["^GSPC"]), ("KOSPI", r["^KS11"]))}
 
 order = S.loc[stocks].sort_values("total return", ascending=False).index
+SHORT = {"005930.KS": "Memory chips, phones, TVs", "000660.KS": "Memory chips for AI servers",
+         "035420.KS": "Korea's top search portal", "105560.KS": "One of Korea's biggest banks",
+         "AAPL": "iPhone, Mac, services", "NVDA": "Chips that power AI", "MSFT": "Windows, Office, cloud",
+         "JPM": "Largest US bank", "XOM": "Oil and gas"}
+ep = A.drawdown_episode(A.growth_of(F["port_eq"]))
 data = {
     "period": {"start": str(F["start"]), "end": str(F["end"]), "days": F["days"],
                "fx_start": round(float(fx.loc[prices.index[0]:].iloc[0])),
@@ -46,7 +51,11 @@ data = {
                 "total": round(float(S.loc[t, "total return"]), 4), "cagr": round(float(S.loc[t, "annual return"]), 4),
                 "vol": round(float(S.loc[t, "volatility"]), 4), "mdd": round(float(S.loc[t, "max drawdown"]), 4),
                 "sharpe": round(float(S.loc[t, "sharpe"]), 2), "beta": round(float(B.loc[t, "beta"]), 2),
-                "beta_spx": round(float(F["betas_vs_spx"].loc[t, "beta"]), 2)} for t in order],
+                "beta_spx": round(float(F["betas_vs_spx"].loc[t, "beta"]), 2),
+                "k1000": round(1000 * (1 + float(S.loc[t, "total return"]))), "what": SHORT[t]} for t in order],
+    "port_dd": {"depth": round(float(ep["depth"]), 4), "peak": ep["peak"].strftime("%b %Y"),
+                "trough": ep["trough"].strftime("%b %Y"),
+                "recovery": ep["recovery"].strftime("%b %Y") if ep["recovery"] is not None else None},
     "kpi": {name: {"cagr": round(float(row["Annual return"]), 4), "vol": round(float(row["Volatility"]), 4),
                    "sharpe": round(float(row["Sharpe"]), 2), "mdd": round(float(row["Max drawdown"]), 4),
                    "k1000": round(float(row["$1,000 becomes"]))}

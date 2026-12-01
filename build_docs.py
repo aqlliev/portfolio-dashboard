@@ -54,19 +54,33 @@ def money(x):
 
 def table_stocks():
     t = S.loc[stocks].sort_values("total return", ascending=False)
-    rows = [[A.name(i), t.loc[i, "market"], t.loc[i, "sector"], f"{t.loc[i, 'total return']:+.0%}",
-             pct(t.loc[i, "annual return"]), pct(t.loc[i, "volatility"]), f"{t.loc[i, 'sharpe']:.2f}",
-             pct(t.loc[i, "max drawdown"]), f"{B.loc[i, 'beta']:.2f}"] for i in t.index]
+    rows = [[A.name(i), "Korea" if t.loc[i, "market"] == "KR" else "USA", money(1000 * (1 + t.loc[i, "total return"])),
+             pct(t.loc[i, "annual return"]), "±" + f"{t.loc[i, 'volatility']:.0%}", pct(t.loc[i, "max drawdown"]),
+             f"{t.loc[i, 'sharpe']:.2f}", f"{B.loc[i, 'beta']:.2f}"] for i in t.index]
     for bm in ["^GSPC", "^KS11"]:
-        rows.append([A.name(bm), "index", "-", f"{S.loc[bm, 'total return']:+.0%}", pct(S.loc[bm, "annual return"]),
-                     pct(S.loc[bm, "volatility"]), f"{S.loc[bm, 'sharpe']:.2f}", pct(S.loc[bm, "max drawdown"]), "1.00"])
-    return ["Stock", "Mkt", "Sector", "5y total", "CAGR", "Vol", "Sharpe", "Max DD", "Beta"], rows
+        rows.append([A.name(bm) + " (index)", "USA" if bm == "^GSPC" else "Korea", money(1000 * (1 + S.loc[bm, "total return"])),
+                     pct(S.loc[bm, "annual return"]), "±" + f"{S.loc[bm, 'volatility']:.0%}", pct(S.loc[bm, "max drawdown"]),
+                     f"{S.loc[bm, 'sharpe']:.2f}", "1.00"])
+    return ["Stock", "Market", "$1,000 became", "Growth/yr", "Yearly swing", "Worst fall", "Sharpe", "Beta"], rows
 
 
 def table_kpi():
-    rows = [[n, pct(K.loc[n, "Annual return"]), pct(K.loc[n, "Volatility"]), f"{K.loc[n, 'Sharpe']:.2f}",
-             pct(K.loc[n, "Max drawdown"]), money(K.loc[n, "$1,000 becomes"])] for n in K.index]
-    return ["Portfolio / index", "CAGR", "Volatility", "Sharpe", "Max drawdown", "$1,000 becomes"], rows
+    names = {"Equal weight": "Our portfolio (equal split)", "Inverse volatility": "'Calm' portfolio (inverse volatility)",
+             "S&P 500": "S&P 500 index (USA)", "KOSPI": "KOSPI index (Korea)"}
+    rows = [[names.get(n, n), money(K.loc[n, "$1,000 becomes"]), pct(K.loc[n, "Annual return"]),
+             "±" + pct(K.loc[n, "Volatility"]), pct(K.loc[n, "Max drawdown"]), f"{K.loc[n, 'Sharpe']:.2f}"] for n in K.index]
+    return ["Portfolio or index", "$1,000 became", "Growth/yr", "Yearly swing", "Worst fall", "Sharpe"], rows
+
+
+def table_measures():
+    rows = [["$1,000 became", "What $1,000 invested on day one is worth on the last day", money(spx["$1,000 becomes"])],
+            ["Growth per year (CAGR)", "The steady yearly growth rate that gives the same end result", pct(spx["Annual return"])],
+            ["Yearly swing (volatility)", "How much the value typically moves up or down in a year", "±" + pct(spx["Volatility"])],
+            ["Worst fall (max drawdown)", "The biggest drop from a high point to the next low", pct(spx["Max drawdown"])],
+            ["Sharpe ratio", f"Return above a safe {A.RISK_FREE:.0%} rate, per unit of swing. Above 1 is good", f"{spx['Sharpe']:.2f}"],
+            ["Correlation", "Do two stocks move together on the same day? 1 = always, 0 = no link", "-"],
+            ["Beta", "When the market moves 1%, how many % the stock tends to move", "1.00 (by definition)"]]
+    return ["Number", "What it means", "S&P 500 value"], rows
 
 
 def table_clean():
@@ -91,133 +105,134 @@ SOURCES = [
 report = [
     ("title", TITLE),
     ("p", f"Team 6, Python Panthers: {TEAM}. {COURSE}."),
-    ("p", f"Data: Yahoo Finance daily adjusted prices, {F['start']} to {F['end']} ({F['days']} trading days). "
-          "All results in US dollars. Educational analysis of historical data, not investment advice."),
-    ("kpis", [(money(eq["$1,000 becomes"]), "what $1,000 in the equal-weight portfolio became"),
-              (money(spx["$1,000 becomes"]), "the same $1,000 in the S&P 500"),
-              (f"{eq['Sharpe']:.2f}", f"Sharpe ratio (S&P 500: {spx['Sharpe']:.2f})"),
-              (pct(eq["Max drawdown"]), f"worst fall (S&P 500: {pct(spx['Max drawdown'])})")]),
+    ("p", f"Data: Yahoo Finance daily prices, {F['start']} to {F['end']} ({F['days']:,} trading days). All money amounts are in "
+          "US dollars. This is a student project analysing past data, not investment advice."),
+    ("kpis", [(money(eq["$1,000 becomes"]), "what $1,000 in our 9-stock portfolio became"),
+              (money(spx["$1,000 becomes"]), "what $1,000 in the S&P 500 index became"),
+              (f"{eq['Sharpe']:.2f}", f"Sharpe ratio, return per unit of risk (S&P 500: {spx['Sharpe']:.2f})"),
+              (pct(eq["Max drawdown"]), f"worst fall from a high point (S&P 500: {pct(spx['Max drawdown'])})")]),
 
-    ("h", "1. The client's question and our answer"),
-    ("p", "We act as junior analysts at an investment advisory firm. A client asks how a mix of Korean and US stocks "
-          "would have performed over the last five years, and how risky it was. We compare Korean tech "
-          "(Samsung Electronics, SK Hynix, Naver) with US tech (Apple, Nvidia, Microsoft), and add KB Financial, "
-          "JPMorgan Chase and Exxon Mobil for sector diversification: 9 stocks, 3 sectors, 2 markets, benchmarked "
-          "against the S&P 500 and KOSPI. The short answer:"),
+    ("h", "1. The question and our short answer"),
+    ("p", "In this project we act as junior analysts at an investment advisory firm. A client asks us: if I had invested in a mix "
+          "of Korean and US stocks five years ago, right after the COVID crash, how would it have gone, and how risky was it? "
+          "We picked nine well-known companies: three Korean tech firms (Samsung Electronics, SK Hynix, Naver), three US tech "
+          "firms (Apple, Nvidia, Microsoft), and three others for variety (KB Financial, JPMorgan Chase, Exxon Mobil). We compare "
+          "them with two market indices, which are like the average of a whole stock market: the S&P 500 for the US and KOSPI "
+          "for Korea. Our short answer:"),
     ("bullets", [
-        f"{tech_winner} came out ahead: $1,000 in an equal-weight Korean tech basket became {money(kt['$1,000 becomes'])}, "
-        f"in US tech {money(ut['$1,000 becomes'])}.",
-        f"Mixing both markets worked better than either alone: the 9-stock equal-weight portfolio turned $1,000 into "
-        f"{money(eq['$1,000 becomes'])} ({pct(eq['Annual return'])} a year), against {money(spx['$1,000 becomes'])} "
-        f"for the S&P 500, with a similar level of risk ({pct(eq['Volatility'])} vs {pct(spx['Volatility'])} volatility).",
-        f"Korean and US stocks barely move together on the same day (correlation {F['corr_kr_us']:.2f}), which is why "
-        "the mix was smooth even though most single stocks were very volatile.",
-        f"The ride was not calm: the portfolio fell {pct(eq['Max drawdown'])} at its worst, and single stocks swung far "
-        f"more ({A.name(most_vol)}: {pct(S.loc[most_vol, 'volatility'])} a year).",
+        f"A portfolio with $1,000 split equally across the nine stocks grew to {money(eq['$1,000 becomes'])}, about twice the "
+        f"S&P 500 ({money(spx['$1,000 becomes'])}). That is {pct(eq['Annual return'])} growth per year, against "
+        f"{pct(spx['Annual return'])}.",
+        f"{tech_winner} came out ahead: $1,000 split across the three US tech stocks became {money(ut['$1,000 becomes'])}; "
+        f"across the three Korean tech stocks, {money(kt['$1,000 becomes'])}.",
+        f"Mixing the two markets made the ride smoother. A Korean stock and a US stock barely move together on the same day "
+        f"(correlation {F['corr_kr_us']:.2f}, where 0 means no link), so their ups and downs partly cancel out.",
+        f"The ride was still bumpy: at its worst the portfolio was {pct(-eq['Max drawdown'])} below its previous high, and single "
+        f"stocks swung much more (SK Hynix about ±{S.loc[most_vol, 'volatility']:.0%} a year).",
     ]),
-    ("p", f"Assumptions: risk-free rate {A.RISK_FREE:.0%} a year; {A.TRADING_DAYS} trading days a year; daily "
-          "rebalancing; no fees or taxes. Returns are in US dollars: Korean prices are converted with the daily "
-          f"USD/KRW rate, which moved from {fx0:,.0f} to {fx1:,.0f} won per dollar over the period. Beta uses "
-          "local-currency returns, so currency swings do not blur how a stock moves with its own market."),
+    ("p", "How to read our numbers. We use the same seven numbers everywhere in this report, the slides and the dashboard:"),
+    ("table", table_measures()),
+    ("p", f"Assumptions: the 'safe' rate for the Sharpe ratio is {A.RISK_FREE:.0%} a year; a year has {A.TRADING_DAYS} trading "
+          "days; the portfolio is rebalanced every day to keep equal weights; no fees or taxes. Korean prices are converted to "
+          f"dollars with each day's exchange rate (it moved from {fx0:,.0f} to {fx1:,.0f} won per dollar, so the won got weaker). "
+          "Beta is the one exception: there we use each stock's own currency, so exchange-rate moves don't blur the result."),
 
     ("h", "2. Data and cleaning"),
-    ("p", f"We downloaded {len(A.STOCKS)} stocks and 2 indices with yfinance and saved them to data/prices.csv (plus "
-          "data/fx_usdkrw.csv for the exchange rate), so the analysis still runs if the download fails. Korean and US "
-          "markets have different holidays, and the latest row was incomplete, so we cleaned the data in eight logged "
-          "steps. We also melted the wide price table into long format and merged a sector table (to group by market "
-          "and sector), and resampled to monthly returns for the time-based analysis."),
+    ("p", "We downloaded daily prices with the yfinance library and saved them to CSV files, so our notebook and dashboard "
+          "still work if the download fails. Korea and the US have different holidays, so the raw table had gaps and an "
+          "unfinished last row. We cleaned it in eight steps and wrote down the reason and the row count for each:"),
     ("table", table_clean()),
-    ("p", f"Outlier check: {len(outliers)} daily moves larger than 25% were flagged. In each case the home index also "
-          "moved strongly that day, so these were real market-wide moves and we kept them; deleting them would "
-          "understate risk. Data-quality note: Yahoo reports an identical SK Hynix price on 15-17 March 2022 although "
-          "KOSPI moved, probably a provider glitch affecting two daily returns."),
+    ("p", f"We also checked unusually large moves: {len(outliers)} daily moves were bigger than 25%. On each of those days the "
+          "whole Korean market moved strongly too, so they are real events and we kept them (deleting them would hide real "
+          "risk). One small data issue: Yahoo shows the same SK Hynix price on 15-17 March 2022, which looks like a data "
+          "provider glitch; it affects only two days."),
 
-    ("h", "3. Q1: Performance over five years"),
-    ("img", "01_growth_lines.png", f"Growth of $1,000 per stock (log scale, US dollars). {A.name(best)} turned $1,000 "
-            f"into {money(1000 * (1 + S.loc[best, 'total return']))}; {A.name(worst)} shrank it to "
-            f"{money(1000 * (1 + S.loc[worst, 'total return']))}."),
-    ("p", f"{len(beat)} of {len(stocks)} stocks beat their home index. The spread inside Korea was huge: "
-          f"{A.name(best)} returned {S.loc[best, 'total return']:+.0%} while {A.name(worst)} returned "
-          f"{S.loc[worst, 'total return']:+.0%}. That spread is the first argument for holding several stocks "
-          "rather than betting on one."),
+    ("h", "3. How did each stock do?"),
+    ("img", "01_growth_lines.png", "What $1,000 in each stock was worth over time (US dollars). The scale is logarithmic, so "
+            "equal distances mean equal % changes."),
+    ("p", f"The two chip makers carried the five years: SK Hynix turned $1,000 into {money(1000 * (1 + S.loc[best, 'total return']))} "
+          f"and Nvidia into {money(1000 * (1 + S.loc['NVDA', 'total return']))}. Both make chips that AI systems need. At the "
+          f"other end, Naver shrank $1,000 to {money(1000 * (1 + S.loc[worst, 'total return']))}. {len(beat)} of the 9 stocks "
+          "beat their own market index. The gap between the best and the worst Korean stock is the first reason not to bet "
+          "everything on one company. The table summarises every stock:"),
     ("table", table_stocks()),
 
-    ("h", "4. Q2: Volatility and maximum drawdown"),
-    ("p", f"Volatility is the annualised standard deviation of daily returns. Maximum drawdown is the largest fall from "
-          f"a previous peak, computed with a function we wrote ourselves (it walks through the series once, keeping "
-          f"the running peak). {A.name(most_vol)} was the most volatile stock ({pct(S.loc[most_vol, 'volatility'])} a "
-          f"year, worst drawdown {pct(S.loc[most_vol, 'max drawdown'])}); {A.name(least_vol)} was the calmest "
-          f"({pct(S.loc[least_vol, 'volatility'])}). The S&P 500's volatility was {pct(spx['Volatility'])}, and the "
-          f"equal-weight portfolio's worst drawdown was {pct(eq['Max drawdown'])} against {pct(spx['Max drawdown'])} "
-          "for the S&P 500."),
-    ("img", "04_vol_drawdown_bar.png", "Annual volatility and maximum drawdown per stock."),
+    ("h", "4. How risky was each stock?"),
+    ("p", "We look at risk in two ways. Yearly swing (volatility) measures how bumpy the ride is: a stock with ±40% typically "
+          "lands up to 40% above or below its average yearly return. Worst fall (maximum drawdown) measures the biggest drop "
+          "from a high point to the next low, which is what an unlucky investor who bought at the top would have felt. We "
+          f"wrote the drawdown function ourselves in Python. {A.name(most_vol)} was the bumpiest stock (±"
+          f"{S.loc[most_vol, 'volatility']:.0%} a year, worst fall {pct(S.loc[most_vol, 'max drawdown'])}); {A.name(least_vol)} "
+          f"was the calmest (±{S.loc[least_vol, 'volatility']:.0%}). For comparison, the S&P 500 swung about "
+          f"±{spx['Volatility']:.0%} and fell at most {pct(spx['Max drawdown'])}."),
+    ("img", "04_vol_drawdown_bar.png", "Left: yearly swing of each stock. Right: its worst fall from a high point."),
 
-    ("h", "5. Q3: How closely do the stocks move together?"),
-    ("img", "08_correlation_heatmap.png", "Correlation of daily returns (US dollars)."),
-    ("p", f"Stocks move mostly with their own market: average correlation is {F['corr_within_kr']:.2f} among Korean stocks "
-          f"and {F['corr_within_us']:.2f} among US stocks, but only {F['corr_kr_us']:.2f} across the two markets. Part of "
-          "this is real (different economies, currencies, investors) and part is time zones: Seoul closes before New "
-          "York opens, so Korea reacts to US news the next day. For the client, the low cross-market correlation means "
-          "Korean and US stocks rarely fall on the same day, which makes a mixed portfolio smoother."),
+    ("h", "5. Do the stocks move together?"),
+    ("img", "08_correlation_heatmap.png", "Correlation of daily returns: 1 = always move together, 0 = no link. Darker red = "
+            "stronger link."),
+    ("p", f"Stocks mostly move with their own market. The average correlation is {F['corr_within_kr']:.2f} among Korean stocks "
+          f"and {F['corr_within_us']:.2f} among US stocks, but only {F['corr_kr_us']:.2f} between a Korean and a US stock. Part "
+          "of this is real (different economies and investors) and part is time zones: Seoul closes before New York opens, so "
+          "Korea reacts to US news one day later. For the client, it means a bad day in New York is usually not a bad day in "
+          "Seoul, which is exactly what makes a mixed portfolio calmer."),
 
-    ("h", "6. Q4: Equal-weight portfolio vs the benchmark"),
-    ("img", "09_money_chart.png", f"$1,000 invested five years ago: equal-weight portfolio {money(eq['$1,000 becomes'])}, "
-            f"S&P 500 {money(spx['$1,000 becomes'])}, KOSPI {money(ksp['$1,000 becomes'])}."),
+    ("h", "6. Our portfolio against the market"),
+    ("img", "09_money_chart.png", f"What $1,000 invested in November 2021 was worth over time: our equal-split portfolio "
+            f"{money(eq['$1,000 becomes'])}, S&P 500 {money(spx['$1,000 becomes'])}, KOSPI {money(ksp['$1,000 becomes'])}."),
     ("table", table_kpi()),
-    ("p", f"The equal-weight portfolio returned {pct(eq['Annual return'])} a year with {pct(eq['Volatility'])} volatility, "
-          f"a Sharpe ratio of {eq['Sharpe']:.2f} against {spx['Sharpe']:.2f} for the S&P 500. Its volatility stayed close "
-          "to the S&P 500's even though most individual stocks were far more volatile: diversification at work. The "
-          "inverse-volatility rule (stretch goal) gives calmer stocks more weight and trades some return for less risk."),
+    ("p", f"Our equal-split portfolio grew {pct(eq['Annual return'])} per year with a yearly swing of ±{pct(eq['Volatility'])}. "
+          f"Its Sharpe ratio of {eq['Sharpe']:.2f} (against {spx['Sharpe']:.2f} for the S&P 500) shows that the extra return "
+          f"was not just a reward for extra risk. Single stocks swung between ±{S.loc[stocks, 'volatility'].min():.0%} and "
+          f"±{S.loc[stocks, 'volatility'].max():.0%} a year, but the portfolio only about ±{eq['Volatility']:.0%}: that is diversification at work. We also tested a 'Calm' rule (inverse volatility), "
+          "which puts more money in calmer stocks: it earned a bit less but swung less and fell less."),
 
-    ("h", "7. Required model: beta"),
-    ("p", "Beta is the slope of a linear regression (scikit-learn LinearRegression) of a stock's daily returns on its "
-          "benchmark's daily returns. A beta of 1.5 means that when the market moved 1%, the stock tended to move about "
-          f"1.5%. We regress Korean stocks on KOSPI and US stocks on the S&P 500. {A.name(hb)} has the highest beta "
-          f"({B.loc[hb, 'beta']:.2f}); {A.name(lb)} the lowest ({B.loc[lb, 'beta']:.2f})."),
-    ("img", "11_beta.png", f"Left: beta of each stock (red = moves more than the market). Right: {A.name(hb)}'s daily "
-            "returns against its index, with the fitted regression line."),
-    ("p", f"Why the home index matters: {A.name(s0)}'s beta is {B.loc[s0, 'beta']:.2f} against KOSPI but only "
-          f"{F['betas_vs_spx'].loc[s0, 'beta']:.2f} against the S&P 500 on the same calendar date, because the two "
-          "markets are never open at the same time. Train/test check: fitting beta on the first 80% of days, the line "
-          f"still explained more than 30% of daily moves in the last 20% for {len(stable)} of {len(tt)} stocks "
-          f"({', '.join(stable)}). For the others the link to the market changed in the final year, so a single beta "
-          "should be used with caution."),
+    ("h", "7. Our model: beta"),
+    ("p", "Beta answers one question: when the market moves 1%, how much does the stock tend to move? We estimate it with a "
+          "linear regression (scikit-learn LinearRegression) of each stock's daily returns on its market's daily returns; beta "
+          f"is the slope of the line. Korean stocks are measured against KOSPI and US stocks against the S&P 500. {A.name(hb)} "
+          f"has the highest beta, {B.loc[hb, 'beta']:.2f}: on a day the S&P 500 rose 1%, it tended to rise about "
+          f"{B.loc[hb, 'beta']:.1f}%. {A.name(lb)} has the lowest, {B.loc[lb, 'beta']:.2f}, so it moved much less than its market."),
+    ("img", "11_beta.png", f"Left: beta of each stock (above the dashed line = moves more than its market). Right: {A.name(hb)}'s "
+            "daily returns against the S&P 500, with the fitted regression line."),
+    ("p", f"Why the home market matters: {A.name(s0)}'s beta is {B.loc[s0, 'beta']:.2f} against KOSPI but only "
+          f"{F['betas_vs_spx'].loc[s0, 'beta']:.2f} against the S&P 500 on the same date. That doesn't mean Samsung is safe; "
+          "the two markets are simply never open at the same time. We also tested whether beta is stable: we fitted it on the "
+          f"first 80% of days and checked it on the last 20%. It still worked well for {len(stable)} of {len(tt)} stocks "
+          f"({', '.join(stable)}), so a single beta number should be used with care."),
 
-    ("h", "8. Q5 (extra credit): When did risk rise?"),
-    ("img", "13_rolling_vol.png", f"60-day rolling volatility. KOSPI peaked at {roll['KOSPI'].max():.0%} "
-            f"({roll['KOSPI'].idxmax():%d %b %Y}); S&P 500 at {roll['S&P 500'].max():.0%} "
+    ("h", "8. When did risk rise? (extra question)"),
+    ("img", "13_rolling_vol.png", f"Yearly swing measured over the previous 60 trading days. KOSPI peaked at about "
+            f"±{roll['KOSPI'].max():.0%} ({roll['KOSPI'].idxmax():%d %b %Y}); the S&P 500 at ±{roll['S&P 500'].max():.0%} "
             f"({roll['S&P 500'].idxmax():%d %b %Y})."),
-    ("p", "We matched risk spikes to well-documented events and checked each date against our own data (local-currency "
-          "returns): the June 2022 bear market and the Fed's 0.75-point hike, the 5 August 2024 yen carry-trade sell-off "
-          f"(KOSPI {r_local.loc['2024-08-05', '^KS11']:+.1%} that day), the 27 January 2025 DeepSeek sell-off (Nvidia "
-          f"{r_local.loc['2025-01-27', 'NVDA']:+.1%}), and the April 2025 US tariff shock (S&P 500 "
-          f"{r_local.loc['2025-04-03', '^GSPC']:+.1%} on 3 April, {r_local.loc['2025-04-09', '^GSPC']:+.1%} on the "
-          "9 April pause). The biggest spike of the whole period came in July 2026: KOSPI fell "
-          f"{r_local.loc['2026-07-28', '^KS11']:.1%} on 28 July ('Black Tuesday', chip stocks sold on AI peak-out fears) "
-          f"and then posted its largest one-day gain on record, {r_local.loc['2026-07-31', '^KS11']:+.1%}, on 31 July. "
-          "Our data matches the closing moves reported by the Korea Herald, Edaily and the Korea Times (see Sources)."),
+    ("p", "We matched the spikes to well-known events and checked each date in our own data (in local currency): the June "
+          "2022 US bear market; the 5 August 2024 yen carry-trade sell-off (KOSPI "
+          f"{r_local.loc['2024-08-05', '^KS11']:+.1%} that day); the 27 January 2025 DeepSeek AI news (Nvidia "
+          f"{r_local.loc['2025-01-27', 'NVDA']:+.1%}); and the April 2025 US tariff shock (S&P 500 "
+          f"{r_local.loc['2025-04-03', '^GSPC']:+.1%} on 3 April). The biggest spike came in July 2026: KOSPI fell "
+          f"{r_local.loc['2026-07-28', '^KS11']:.1%} on 28 July ('Black Tuesday', when chip stocks were sold on fears that the AI "
+          f"boom had peaked) and then rose {r_local.loc['2026-07-31', '^KS11']:+.1%} on 31 July, its biggest one-day gain on "
+          "record. Our numbers match what the Korea Herald, Edaily and the Korea Times reported (see Sources)."),
 
-    ("h", "9. The Portfolio Dashboard"),
-    ("p", "The Streamlit dashboard lets the client test their own mix: pick stocks (or a quick preset such as Korea only), "
-          "choose the benchmark, the period (1 to 5 years or custom), the weighting rule (equal, inverse volatility or "
-          "custom sliders) and the currency (US dollar, Korean won or local). Every number updates: KPI cards with "
-          "benchmark comparisons, plain-English key insights, a stock board with one card per company, a full "
-          "scorecard (Sharpe, Sortino, Calmar, VaR, best and worst day), risk, correlation and beta tabs, a glossary "
-          f"and a CSV download. With the default settings, $10,000 grows to {money(10 * eq['$1,000 becomes'])}, the same "
-          "result as in this report. Live link: panthers-portfolio-dashboard.streamlit.app"),
-    ("img", "16_dashboard_overview.png", "Dashboard overview: KPI cards, insight banner and the bottom tab bar."),
+    ("h", "9. Our dashboard"),
+    ("p", "We built a Streamlit dashboard so the client can test their own mix instead of trusting ours. They can pick stocks "
+          "(or a quick preset like 'Korea only'), the benchmark, the period (1 to 5 years or custom dates), the weighting rule "
+          "(equal, 'Calm' or their own sliders) and the currency (dollar, won or each stock's own). Every number updates: "
+          "summary cards, plain-English insights, one card per company, a full scorecard, risk, correlation and beta pages, a "
+          f"glossary and a CSV download. With the default settings, $10,000 grows to {money(10 * eq['$1,000 becomes'])}, the "
+          "same result as in this report. Live link: panthers-portfolio-dashboard.streamlit.app"),
+    ("img", "16_dashboard_overview.png", "The dashboard's main page: summary cards, the key insight and the tab bar."),
 
-    ("h", "10. Recommendations"),
+    ("h", "10. What we would tell the client"),
     ("bullets", [f"{t}: {d}" for t, d in recs]),
-    ("p", "Estimates use the past five years and assume daily rebalancing without costs. Past performance does not "
-          "guarantee future results. Educational analysis, not investment advice."),
+    ("p", "These results cover the past five years, with daily rebalancing and no costs. Past results do not guarantee future "
+          "ones. This is a student analysis, not investment advice."),
 
     ("h", "11. Limitations"),
-    ("bullets", ["Currency: results are for a US-dollar investor. A Korean investor (in won) would see different numbers; "
-                 "the dashboard can switch currency.",
-                 "Hindsight bias: the nine stocks are large, well-known companies today.",
-                 "Five years is roughly one market cycle; beta and correlation change over time.",
-                 "No fees, taxes or slippage; daily rebalancing is a simplification."]),
+    ("bullets", ["Currency: we show a US-dollar investor's view. A Korean investor (in won) would see different numbers; the "
+                 "dashboard can switch currency.",
+                 "Hindsight: we chose nine companies that are famous today, which flatters past results.",
+                 "Five years is about one market cycle; beta and correlation change over time.",
+                 "No fees, taxes or trading costs, and daily rebalancing is a simplification."]),
 
     ("h", "Sources"),
     ("sources", SOURCES),
@@ -228,7 +243,7 @@ report = [
 # 3. Renderers
 # ---------------------------------------------------------------------------
 FONT_DIR = ROOT / "assets" / "fonts"          # Inter, the dashboard's font (SIL Open Font License)
-INK, MUTED, ACCENT = (24, 24, 27), (82, 82, 91), (37, 125, 224)
+INK, MUTED, ACCENT = (17, 17, 17), (90, 90, 90), (213, 43, 30)   # black, grey, red (same as the slides)
 
 
 def find_inter():
@@ -349,12 +364,13 @@ def report_pdf(blocks, path):
             y = pdf.get_y()
             for i, (val, lbl) in enumerate(b[1]):
                 x = pdf.l_margin + i * (cw + gap)
-                pdf.set_fill_color(245, 245, 244)
-                pdf.set_draw_color(231, 229, 228)
-                pdf.rect(x, y, cw, 22, style="DF", round_corners=True, corner_radius=2.5)
+                pdf.set_fill_color(255, 255, 255)
+                pdf.set_draw_color(*INK)
+                pdf.set_line_width(0.3)
+                pdf.rect(x, y, cw, 22, style="DF")
                 pdf.set_xy(x + 3.5, y + 3)
                 pdf.set_font(F_, "B", 15)
-                pdf.set_text_color(*INK)
+                pdf.set_text_color(*(ACCENT if i == 0 else INK))
                 pdf.cell(cw - 7, 7, T(val))
                 pdf.set_xy(x + 3.5, y + 11)
                 pdf.set_font(F_, "", 7.5)
@@ -378,7 +394,8 @@ def report_pdf(blocks, path):
             pdf.set_text_color(*INK)
             pdf.set_draw_color(231, 229, 228)
             pdf.set_fill_color(255, 255, 255)
-            widths = (6, 40, 80, 14, 14) if head[0] == "#" else None   # cleaning log: wide reason column
+            widths = {"#": (6, 40, 80, 14, 14), "Number": (38, 100, 36),
+                      "Stock": (36, 15, 22, 17, 19, 17, 13, 11)}.get(head[0])   # wider text columns
             with pdf.table(text_align="LEFT", line_height=4, first_row_as_headings=True, col_widths=widths,
                            headings_style=__import__("fpdf").fonts.FontFace(emphasis="BOLD", fill_color=(244, 244, 245)),
                            borders_layout="HORIZONTAL_LINES") as t:

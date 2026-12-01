@@ -28,6 +28,7 @@ python build_docs.py
 # 5. rebuild the slide deck (needs Node.js with pptxgenjs, react, react-dom, react-icons, sharp)
 python slides/export_slide_data.py
 node slides/build_slides.js
+python slides/pattern_fills.py      # hatched / dotted bars
 ```
 
 **Data.** `data/prices.csv` is already included, so everything works offline. To download fresh prices, set `REFRESH = True` in the notebook, or run `python -c "import analysis; analysis.download()"`. If the download fails, the code falls back to the CSV automatically.
@@ -50,7 +51,7 @@ node slides/build_slides.js
 | `data/prices.csv` | Cached daily adjusted close prices (232 KB) |
 | `data/fx_usdkrw.csv` | Daily USD/KRW rate (Yahoo `KRW=X`), used by the dashboard's currency switch |
 | `report/` | `report.pdf` (6 pages), `report.md`, `figures/` (charts saved by the notebook + a dashboard screenshot) |
-| `slides/` | `slides.pptx` (12 slides, presenter script in the speaker notes), `slides.pdf`, and the scripts that build them: `export_slide_data.py` (numbers) and `build_slides.js` (deck) |
+| `slides/` | `slides.pptx` (12 slides, presenter script in the speaker notes), `slides.pdf`, and the scripts that build them: `export_slide_data.py` (numbers), `build_slides.js` (deck) and `pattern_fills.py` (bar patterns) |
 | `assets/fonts/` | Inter font used by the PDF report (SIL Open Font License) |
 | `ai_log.md` | AI-use log **template**, to be filled in by the team |
 | `contribution_sheet.md` | Contribution sheet, **unsigned** |

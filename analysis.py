@@ -460,24 +460,25 @@ def recommendations(f):
     vol = f["summary"]["volatility"]
     b = f["betas"]["beta"]
     return [
-        ("Mix Korean and US stocks instead of holding one market",
-         f"Cross-market correlation is only {f['corr_kr_us']:.2f}. Korea-only (equal weight) had "
-         f"{okr['Volatility']:.1%} volatility and US-only {ous['Volatility']:.1%}; the combined portfolio had "
-         f"{eq['Volatility']:.1%} with a higher annual return ({eq['Annual return']:.1%} vs "
-         f"{okr['Annual return']:.1%} and {ous['Annual return']:.1%})."),
-        ("For a cautious client, weight by inverse volatility",
-         f"Volatility falls from {eq['Volatility']:.1%} to {iv['Volatility']:.1%} and max drawdown from "
-         f"{eq['Max drawdown']:.1%} to {iv['Max drawdown']:.1%}, at a cost of "
-         f"{(eq['Annual return'] - iv['Annual return']) * 100:.1f} percentage points of annual return "
-         f"(Sharpe {eq['Sharpe']:.2f} -> {iv['Sharpe']:.2f})."),
-        (f"Cap the most volatile stock ({name(f['most_vol'])})",
-         f"Moving 20% of the portfolio from {name(f['most_vol'])} ({vol[f['most_vol']]:.0%} volatility) to "
-         f"{name(f['least_vol'])} ({vol[f['least_vol']]:.0%}) would have cut volatility from {eq['Volatility']:.1%} "
-         f"to {sh['Volatility']:.1%}, with annual return changing from {eq['Annual return']:.1%} to "
-         f"{sh['Annual return']:.1%}."),
-        ("Treat high-beta stocks as the risk drivers",
-         f"{name(b.idxmax())} (beta {b.max():.2f}) amplifies market moves, {name(b.idxmin())} (beta {b.min():.2f}) "
-         "dampens them. Clients who cannot tolerate deep drops should hold more low-beta names."),
+        ("Mix both markets instead of holding just one",
+         f"A Korean and a US stock barely move together (correlation {f['corr_kr_us']:.2f}). Korean stocks alone swung "
+         f"about ±{okr['Volatility']:.0%} a year and US stocks alone ±{ous['Volatility']:.0%}, but the mix only "
+         f"±{eq['Volatility']:.0%}, and it grew faster ({eq['Annual return']:.1%} a year vs {okr['Annual return']:.1%} "
+         f"and {ous['Annual return']:.1%})."),
+        ("For a careful client, use the 'Calm' weighting (inverse volatility)",
+         f"Putting more money in calmer stocks cuts the yearly swing from ±{eq['Volatility']:.1%} to "
+         f"±{iv['Volatility']:.1%} and the worst fall from {-eq['Max drawdown']:.1%} to {-iv['Max drawdown']:.1%}, "
+         f"for about {(eq['Annual return'] - iv['Annual return']) * 100:.1f} percentage points less growth per year."),
+        (f"Limit the riskiest stock ({name(f['most_vol'])})",
+         f"Moving 20% of the money from {name(f['most_vol'])} (swing ±{vol[f['most_vol']]:.0%}) to "
+         f"{name(f['least_vol'])} (±{vol[f['least_vol']]:.0%}) would have cut the portfolio's swing from "
+         f"±{eq['Volatility']:.1%} to ±{sh['Volatility']:.1%}. In hindsight it would also have lowered growth from "
+         f"{eq['Annual return']:.1%} to {sh['Annual return']:.1%} a year, because {name(f['most_vol'])} was the best "
+         "performer: less risk usually means less return."),
+        ("Know which stocks magnify the market",
+         f"{name(b.idxmax())} (beta {b.max():.2f}) tends to move about {b.max():.1f}x as much as its market; "
+         f"{name(b.idxmin())} (beta {b.min():.2f}) moves much less. A client who cannot stand deep drops should hold "
+         "more low-beta stocks."),
     ]
 
 

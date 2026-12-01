@@ -21,7 +21,9 @@
    "mdd": -0.5975,
    "sharpe": 0.82,
    "beta": 1.52,
-   "beta_spx": 0.33
+   "beta_spx": 0.33,
+   "k1000": 8339,
+   "what": "Memory chips for AI servers"
   },
   {
    "ticker": "NVDA",
@@ -34,7 +36,9 @@
    "mdd": -0.6634,
    "sharpe": 0.61,
    "beta": 2.23,
-   "beta_spx": 2.23
+   "beta_spx": 2.23,
+   "k1000": 4760,
+   "what": "Chips that power AI"
   },
   {
    "ticker": "XOM",
@@ -47,7 +51,9 @@
    "mdd": -0.2051,
    "sharpe": 0.81,
    "beta": 0.35,
-   "beta_spx": 0.35
+   "beta_spx": 0.35,
+   "k1000": 3054,
+   "what": "Oil and gas"
   },
   {
    "ticker": "105560.KS",
@@ -60,7 +66,9 @@
    "mdd": -0.4298,
    "sharpe": 0.55,
    "beta": 0.48,
-   "beta_spx": 0.1
+   "beta_spx": 0.1,
+   "k1000": 3021,
+   "what": "One of Korea's biggest banks"
   },
   {
    "ticker": "005930.KS",
@@ -73,7 +81,9 @@
    "mdd": -0.4572,
    "sharpe": 0.33,
    "beta": 1.23,
-   "beta_spx": 0.23
+   "beta_spx": 0.23,
+   "k1000": 2342,
+   "what": "Memory chips, phones, TVs"
   },
   {
    "ticker": "AAPL",
@@ -86,7 +96,9 @@
    "mdd": -0.3336,
    "sharpe": 0.54,
    "beta": 1.14,
-   "beta_spx": 1.14
+   "beta_spx": 1.14,
+   "k1000": 2323,
+   "what": "iPhone, Mac, services"
   },
   {
    "ticker": "JPM",
@@ -99,7 +111,9 @@
    "mdd": -0.3793,
    "sharpe": 0.57,
    "beta": 0.88,
-   "beta_spx": 0.88
+   "beta_spx": 0.88,
+   "k1000": 2214,
+   "what": "Largest US bank"
   },
   {
    "ticker": "MSFT",
@@ -112,7 +126,9 @@
    "mdd": -0.3704,
    "sharpe": 0.21,
    "beta": 1.13,
-   "beta_spx": 1.13
+   "beta_spx": 1.13,
+   "k1000": 1549,
+   "what": "Windows, Office, cloud"
   },
   {
    "ticker": "035420.KS",
@@ -125,9 +141,17 @@
    "mdd": -0.6732,
    "sharpe": -0.48,
    "beta": 0.59,
-   "beta_spx": 0.09
+   "beta_spx": 0.09,
+   "k1000": 372,
+   "what": "Korea's top search portal"
   }
  ],
+ "port_dd": {
+  "depth": -0.3387,
+  "peak": "Jan 2022",
+  "trough": "Oct 2022",
+  "recovery": "Jun 2023"
+ },
  "kpi": {
   "eq": {
    "cagr": 0.2572,
@@ -724,20 +748,20 @@
  ],
  "recs": [
   {
-   "title": "Mix Korean and US stocks instead of holding one market",
-   "detail": "Cross-market correlation is only 0.02. Korea-only (equal weight) had 35.7% volatility and US-only 21.9%; the combined portfolio had 20.5% with a higher annual return (25.7% vs 21.7% and 24.3%)."
+   "title": "Mix both markets instead of holding just one",
+   "detail": "A Korean and a US stock barely move together (correlation 0.02). Korean stocks alone swung about \u00b136% a year and US stocks alone \u00b122%, but the mix only \u00b120%, and it grew faster (25.7% a year vs 21.7% and 24.3%)."
   },
   {
-   "title": "For a cautious client, weight by inverse volatility",
-   "detail": "Volatility falls from 20.5% to 17.7% and max drawdown from -33.9% to -29.5%, at a cost of 2.3 percentage points of annual return (Sharpe 1.11 -> 1.15)."
+   "title": "For a careful client, use the 'Calm' weighting (inverse volatility)",
+   "detail": "Putting more money in calmer stocks cuts the yearly swing from \u00b120.5% to \u00b117.7% and the worst fall from 33.9% to 29.5%, for about 2.3 percentage points less growth per year."
   },
   {
-   "title": "Cap the most volatile stock (SK Hynix)",
-   "detail": "Moving 20% of the portfolio from SK Hynix (59% volatility) to JPMorgan Chase (24%) would have cut volatility from 20.5% to 18.0%, with annual return changing from 25.7% to 20.8%."
+   "title": "Limit the riskiest stock (SK Hynix)",
+   "detail": "Moving 20% of the money from SK Hynix (swing \u00b159%) to JPMorgan Chase (\u00b124%) would have cut the portfolio's swing from \u00b120.5% to \u00b118.0%. In hindsight it would also have lowered growth from 25.7% to 20.8% a year, because SK Hynix was the best performer: less risk usually means less return."
   },
   {
-   "title": "Treat high-beta stocks as the risk drivers",
-   "detail": "Nvidia (beta 2.23) amplifies market moves, Exxon Mobil (beta 0.35) dampens them. Clients who cannot tolerate deep drops should hold more low-beta names."
+   "title": "Know which stocks magnify the market",
+   "detail": "Nvidia (beta 2.23) tends to move about 2.2x as much as its market; Exxon Mobil (beta 0.35) moves much less. A client who cannot stand deep drops should hold more low-beta stocks."
   }
  ]
 }

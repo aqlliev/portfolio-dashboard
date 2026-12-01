@@ -2,29 +2,41 @@
 
 Team 6, Python Panthers: Qodiriy Aqlliev, Diyorbek Davlatov, Saidakhror Saidkamolov. Programming for Business Analytics (400244-001), instructor Otabek Juraev.
 
-Data: Yahoo Finance daily adjusted prices, 2021-11-29 to 2026-11-25 (1290 trading days). All results in US dollars. Educational analysis of historical data, not investment advice.
+Data: Yahoo Finance daily prices, 2021-11-29 to 2026-11-25 (1,290 trading days). All money amounts are in US dollars. This is a student project analysing past data, not investment advice.
 
-- **$3,227** what $1,000 in the equal-weight portfolio became
-- **$1,563** the same $1,000 in the S&P 500
-- **1.11** Sharpe ratio (S&P 500: 0.36)
-- **-33.9%** worst fall (S&P 500: -25.4%)
+- **$3,227** what $1,000 in our 9-stock portfolio became
+- **$1,563** what $1,000 in the S&P 500 index became
+- **1.11** Sharpe ratio, return per unit of risk (S&P 500: 0.36)
+- **-33.9%** worst fall from a high point (S&P 500: -25.4%)
 
 
-## 1. The client's question and our answer
+## 1. The question and our short answer
 
-We act as junior analysts at an investment advisory firm. A client asks how a mix of Korean and US stocks would have performed over the last five years, and how risky it was. We compare Korean tech (Samsung Electronics, SK Hynix, Naver) with US tech (Apple, Nvidia, Microsoft), and add KB Financial, JPMorgan Chase and Exxon Mobil for sector diversification: 9 stocks, 3 sectors, 2 markets, benchmarked against the S&P 500 and KOSPI. The short answer:
+In this project we act as junior analysts at an investment advisory firm. A client asks us: if I had invested in a mix of Korean and US stocks five years ago, right after the COVID crash, how would it have gone, and how risky was it? We picked nine well-known companies: three Korean tech firms (Samsung Electronics, SK Hynix, Naver), three US tech firms (Apple, Nvidia, Microsoft), and three others for variety (KB Financial, JPMorgan Chase, Exxon Mobil). We compare them with two market indices, which are like the average of a whole stock market: the S&P 500 for the US and KOSPI for Korea. Our short answer:
 
-- US tech came out ahead: $1,000 in an equal-weight Korean tech basket became $2,356, in US tech $2,962.
-- Mixing both markets worked better than either alone: the 9-stock equal-weight portfolio turned $1,000 into $3,227 (25.7% a year), against $1,563 for the S&P 500, with a similar level of risk (20.5% vs 17.1% volatility).
-- Korean and US stocks barely move together on the same day (correlation 0.02), which is why the mix was smooth even though most single stocks were very volatile.
-- The ride was not calm: the portfolio fell -33.9% at its worst, and single stocks swung far more (SK Hynix: 58.7% a year).
+- A portfolio with $1,000 split equally across the nine stocks grew to $3,227, about twice the S&P 500 ($1,563). That is 25.7% growth per year, against 9.1%.
+- US tech came out ahead: $1,000 split across the three US tech stocks became $2,962; across the three Korean tech stocks, $2,356.
+- Mixing the two markets made the ride smoother. A Korean stock and a US stock barely move together on the same day (correlation 0.02, where 0 means no link), so their ups and downs partly cancel out.
+- The ride was still bumpy: at its worst the portfolio was 33.9% below its previous high, and single stocks swung much more (SK Hynix about ±59% a year).
 
-Assumptions: risk-free rate 3% a year; 252 trading days a year; daily rebalancing; no fees or taxes. Returns are in US dollars: Korean prices are converted with the daily USD/KRW rate, which moved from 1,190 to 1,343 won per dollar over the period. Beta uses local-currency returns, so currency swings do not blur how a stock moves with its own market.
+How to read our numbers. We use the same seven numbers everywhere in this report, the slides and the dashboard:
+
+| Number | What it means | S&P 500 value |
+|---|---|---|
+| $1,000 became | What $1,000 invested on day one is worth on the last day | $1,563 |
+| Growth per year (CAGR) | The steady yearly growth rate that gives the same end result | 9.1% |
+| Yearly swing (volatility) | How much the value typically moves up or down in a year | ±17.1% |
+| Worst fall (max drawdown) | The biggest drop from a high point to the next low | -25.4% |
+| Sharpe ratio | Return above a safe 3% rate, per unit of swing. Above 1 is good | 0.36 |
+| Correlation | Do two stocks move together on the same day? 1 = always, 0 = no link | - |
+| Beta | When the market moves 1%, how many % the stock tends to move | 1.00 (by definition) |
+
+Assumptions: the 'safe' rate for the Sharpe ratio is 3% a year; a year has 252 trading days; the portfolio is rebalanced every day to keep equal weights; no fees or taxes. Korean prices are converted to dollars with each day's exchange rate (it moved from 1,190 to 1,343 won per dollar, so the won got weaker). Beta is the one exception: there we use each stock's own currency, so exchange-rate moves don't blur the result.
 
 
 ## 2. Data and cleaning
 
-We downloaded 9 stocks and 2 indices with yfinance and saved them to data/prices.csv (plus data/fx_usdkrw.csv for the exchange rate), so the analysis still runs if the download fails. Korean and US markets have different holidays, and the latest row was incomplete, so we cleaned the data in eight logged steps. We also melted the wide price table into long format and merged a sector table (to group by market and sector), and resampled to monthly returns for the time-based analysis.
+We downloaded daily prices with the yfinance library and saved them to CSV files, so our notebook and dashboard still work if the download fails. Korea and the US have different holidays, so the raw table had gaps and an unfinished last row. We cleaned it in eight steps and wrote down the reason and the row count for each:
 
 | # | Step | Reason | Before | After |
 |---|---|---|---|---|
@@ -37,111 +49,111 @@ We downloaded 9 stocks and 2 indices with yfinance and saved them to data/prices
 | 7 | Drop remaining NaN rows | every return needs a price for all tickers on both days | 1295 | 1291 |
 | 8 | Flag daily moves > 25% (3 found) | could be data errors; the home index moved strongly the same day, so we keep them | 1291 | 1291 |
 
-Outlier check: 3 daily moves larger than 25% were flagged. In each case the home index also moved strongly that day, so these were real market-wide moves and we kept them; deleting them would understate risk. Data-quality note: Yahoo reports an identical SK Hynix price on 15-17 March 2022 although KOSPI moved, probably a provider glitch affecting two daily returns.
+We also checked unusually large moves: 3 daily moves were bigger than 25%. On each of those days the whole Korean market moved strongly too, so they are real events and we kept them (deleting them would hide real risk). One small data issue: Yahoo shows the same SK Hynix price on 15-17 March 2022, which looks like a data provider glitch; it affects only two days.
 
 
-## 3. Q1: Performance over five years
+## 3. How did each stock do?
 
-![Growth of $1,000 per stock (log scale, US dollars). SK Hynix turned $1,000 into $8,339; Naver shrank it to $372.](figures/01_growth_lines.png)
+![What $1,000 in each stock was worth over time (US dollars). The scale is logarithmic, so equal distances mean equal % changes.](figures/01_growth_lines.png)
 
-*Growth of $1,000 per stock (log scale, US dollars). SK Hynix turned $1,000 into $8,339; Naver shrank it to $372.*
+*What $1,000 in each stock was worth over time (US dollars). The scale is logarithmic, so equal distances mean equal % changes.*
 
-7 of 9 stocks beat their home index. The spread inside Korea was huge: SK Hynix returned +734% while Naver returned -63%. That spread is the first argument for holding several stocks rather than betting on one.
+The two chip makers carried the five years: SK Hynix turned $1,000 into $8,339 and Nvidia into $4,760. Both make chips that AI systems need. At the other end, Naver shrank $1,000 to $372. 7 of the 9 stocks beat their own market index. The gap between the best and the worst Korean stock is the first reason not to bet everything on one company. The table summarises every stock:
 
-| Stock | Mkt | Sector | 5y total | CAGR | Vol | Sharpe | Max DD | Beta |
-|---|---|---|---|---|---|---|---|---|
-| SK Hynix | KR | Tech | +734% | 51.3% | 58.7% | 0.82 | -59.7% | 1.52 |
-| Nvidia | US | Tech | +376% | 35.6% | 53.3% | 0.61 | -66.3% | 2.23 |
-| Exxon Mobil | US | Energy | +205% | 24.4% | 26.2% | 0.81 | -20.5% | 0.35 |
-| KB Financial | KR | Finance | +202% | 24.1% | 38.2% | 0.55 | -43.0% | 0.48 |
-| Samsung Electronics | KR | Tech | +134% | 18.1% | 45.4% | 0.33 | -45.7% | 1.23 |
-| Apple | US | Tech | +132% | 17.9% | 27.7% | 0.54 | -33.4% | 1.14 |
-| JPMorgan Chase | US | Finance | +121% | 16.8% | 24.1% | 0.57 | -37.9% | 0.88 |
-| Microsoft | US | Tech | +55% | 8.9% | 28.1% | 0.21 | -37.0% | 1.13 |
-| Naver | KR | Tech | -63% | -17.6% | 43.0% | -0.48 | -67.3% | 0.59 |
-| S&P 500 | index | - | +56% | 9.1% | 17.1% | 0.36 | -25.4% | 1.00 |
-| KOSPI | index | - | +42% | 7.1% | 34.0% | 0.12 | -42.0% | 1.00 |
-
-
-## 4. Q2: Volatility and maximum drawdown
-
-Volatility is the annualised standard deviation of daily returns. Maximum drawdown is the largest fall from a previous peak, computed with a function we wrote ourselves (it walks through the series once, keeping the running peak). SK Hynix was the most volatile stock (58.7% a year, worst drawdown -59.7%); JPMorgan Chase was the calmest (24.1%). The S&P 500's volatility was 17.1%, and the equal-weight portfolio's worst drawdown was -33.9% against -25.4% for the S&P 500.
-
-![Annual volatility and maximum drawdown per stock.](figures/04_vol_drawdown_bar.png)
-
-*Annual volatility and maximum drawdown per stock.*
+| Stock | Market | $1,000 became | Growth/yr | Yearly swing | Worst fall | Sharpe | Beta |
+|---|---|---|---|---|---|---|---|
+| SK Hynix | Korea | $8,339 | 51.3% | ±59% | -59.7% | 0.82 | 1.52 |
+| Nvidia | USA | $4,760 | 35.6% | ±53% | -66.3% | 0.61 | 2.23 |
+| Exxon Mobil | USA | $3,054 | 24.4% | ±26% | -20.5% | 0.81 | 0.35 |
+| KB Financial | Korea | $3,021 | 24.1% | ±38% | -43.0% | 0.55 | 0.48 |
+| Samsung Electronics | Korea | $2,342 | 18.1% | ±45% | -45.7% | 0.33 | 1.23 |
+| Apple | USA | $2,323 | 17.9% | ±28% | -33.4% | 0.54 | 1.14 |
+| JPMorgan Chase | USA | $2,214 | 16.8% | ±24% | -37.9% | 0.57 | 0.88 |
+| Microsoft | USA | $1,549 | 8.9% | ±28% | -37.0% | 0.21 | 1.13 |
+| Naver | Korea | $372 | -17.6% | ±43% | -67.3% | -0.48 | 0.59 |
+| S&P 500 (index) | USA | $1,563 | 9.1% | ±17% | -25.4% | 0.36 | 1.00 |
+| KOSPI (index) | Korea | $1,418 | 7.1% | ±34% | -42.0% | 0.12 | 1.00 |
 
 
-## 5. Q3: How closely do the stocks move together?
+## 4. How risky was each stock?
 
-![Correlation of daily returns (US dollars).](figures/08_correlation_heatmap.png)
+We look at risk in two ways. Yearly swing (volatility) measures how bumpy the ride is: a stock with ±40% typically lands up to 40% above or below its average yearly return. Worst fall (maximum drawdown) measures the biggest drop from a high point to the next low, which is what an unlucky investor who bought at the top would have felt. We wrote the drawdown function ourselves in Python. SK Hynix was the bumpiest stock (±59% a year, worst fall -59.7%); JPMorgan Chase was the calmest (±24%). For comparison, the S&P 500 swung about ±17% and fell at most -25.4%.
 
-*Correlation of daily returns (US dollars).*
+![Left: yearly swing of each stock. Right: its worst fall from a high point.](figures/04_vol_drawdown_bar.png)
 
-Stocks move mostly with their own market: average correlation is 0.44 among Korean stocks and 0.30 among US stocks, but only 0.02 across the two markets. Part of this is real (different economies, currencies, investors) and part is time zones: Seoul closes before New York opens, so Korea reacts to US news the next day. For the client, the low cross-market correlation means Korean and US stocks rarely fall on the same day, which makes a mixed portfolio smoother.
+*Left: yearly swing of each stock. Right: its worst fall from a high point.*
 
 
-## 6. Q4: Equal-weight portfolio vs the benchmark
+## 5. Do the stocks move together?
 
-![$1,000 invested five years ago: equal-weight portfolio $3,227, S&P 500 $1,563, KOSPI $1,418.](figures/09_money_chart.png)
+![Correlation of daily returns: 1 = always move together, 0 = no link. Darker red = stronger link.](figures/08_correlation_heatmap.png)
 
-*$1,000 invested five years ago: equal-weight portfolio $3,227, S&P 500 $1,563, KOSPI $1,418.*
+*Correlation of daily returns: 1 = always move together, 0 = no link. Darker red = stronger link.*
 
-| Portfolio / index | CAGR | Volatility | Sharpe | Max drawdown | $1,000 becomes |
+Stocks mostly move with their own market. The average correlation is 0.44 among Korean stocks and 0.30 among US stocks, but only 0.02 between a Korean and a US stock. Part of this is real (different economies and investors) and part is time zones: Seoul closes before New York opens, so Korea reacts to US news one day later. For the client, it means a bad day in New York is usually not a bad day in Seoul, which is exactly what makes a mixed portfolio calmer.
+
+
+## 6. Our portfolio against the market
+
+![What $1,000 invested in November 2021 was worth over time: our equal-split portfolio $3,227, S&P 500 $1,563, KOSPI $1,418.](figures/09_money_chart.png)
+
+*What $1,000 invested in November 2021 was worth over time: our equal-split portfolio $3,227, S&P 500 $1,563, KOSPI $1,418.*
+
+| Portfolio or index | $1,000 became | Growth/yr | Yearly swing | Worst fall | Sharpe |
 |---|---|---|---|---|---|
-| Equal weight | 25.7% | 20.5% | 1.11 | -33.9% | $3,227 |
-| Inverse volatility | 23.4% | 17.7% | 1.15 | -29.5% | $2,933 |
-| S&P 500 | 9.1% | 17.1% | 0.36 | -25.4% | $1,563 |
-| KOSPI | 7.1% | 34.0% | 0.12 | -42.0% | $1,418 |
+| Our portfolio (equal split) | $3,227 | 25.7% | ±20.5% | -33.9% | 1.11 |
+| 'Calm' portfolio (inverse volatility) | $2,933 | 23.4% | ±17.7% | -29.5% | 1.15 |
+| S&P 500 index (USA) | $1,563 | 9.1% | ±17.1% | -25.4% | 0.36 |
+| KOSPI index (Korea) | $1,418 | 7.1% | ±34.0% | -42.0% | 0.12 |
 
-The equal-weight portfolio returned 25.7% a year with 20.5% volatility, a Sharpe ratio of 1.11 against 0.36 for the S&P 500. Its volatility stayed close to the S&P 500's even though most individual stocks were far more volatile: diversification at work. The inverse-volatility rule (stretch goal) gives calmer stocks more weight and trades some return for less risk.
-
-
-## 7. Required model: beta
-
-Beta is the slope of a linear regression (scikit-learn LinearRegression) of a stock's daily returns on its benchmark's daily returns. A beta of 1.5 means that when the market moved 1%, the stock tended to move about 1.5%. We regress Korean stocks on KOSPI and US stocks on the S&P 500. Nvidia has the highest beta (2.23); Exxon Mobil the lowest (0.35).
-
-![Left: beta of each stock (red = moves more than the market). Right: Nvidia's daily returns against its index, with the fitted regression line.](figures/11_beta.png)
-
-*Left: beta of each stock (red = moves more than the market). Right: Nvidia's daily returns against its index, with the fitted regression line.*
-
-Why the home index matters: Samsung Electronics's beta is 1.23 against KOSPI but only 0.23 against the S&P 500 on the same calendar date, because the two markets are never open at the same time. Train/test check: fitting beta on the first 80% of days, the line still explained more than 30% of daily moves in the last 20% for 3 of 9 stocks (Samsung Electronics, SK Hynix, Nvidia). For the others the link to the market changed in the final year, so a single beta should be used with caution.
+Our equal-split portfolio grew 25.7% per year with a yearly swing of ±20.5%. Its Sharpe ratio of 1.11 (against 0.36 for the S&P 500) shows that the extra return was not just a reward for extra risk. Single stocks swung between ±24% and ±59% a year, but the portfolio only about ±20%: that is diversification at work. We also tested a 'Calm' rule (inverse volatility), which puts more money in calmer stocks: it earned a bit less but swung less and fell less.
 
 
-## 8. Q5 (extra credit): When did risk rise?
+## 7. Our model: beta
 
-![60-day rolling volatility. KOSPI peaked at 86% (06 Aug 2026); S&P 500 at 33% (13 May 2025).](figures/13_rolling_vol.png)
+Beta answers one question: when the market moves 1%, how much does the stock tend to move? We estimate it with a linear regression (scikit-learn LinearRegression) of each stock's daily returns on its market's daily returns; beta is the slope of the line. Korean stocks are measured against KOSPI and US stocks against the S&P 500. Nvidia has the highest beta, 2.23: on a day the S&P 500 rose 1%, it tended to rise about 2.2%. Exxon Mobil has the lowest, 0.35, so it moved much less than its market.
 
-*60-day rolling volatility. KOSPI peaked at 86% (06 Aug 2026); S&P 500 at 33% (13 May 2025).*
+![Left: beta of each stock (above the dashed line = moves more than its market). Right: Nvidia's daily returns against the S&P 500, with the fitted regression line.](figures/11_beta.png)
 
-We matched risk spikes to well-documented events and checked each date against our own data (local-currency returns): the June 2022 bear market and the Fed's 0.75-point hike, the 5 August 2024 yen carry-trade sell-off (KOSPI -8.8% that day), the 27 January 2025 DeepSeek sell-off (Nvidia -17.0%), and the April 2025 US tariff shock (S&P 500 -4.8% on 3 April, +9.5% on the 9 April pause). The biggest spike of the whole period came in July 2026: KOSPI fell -10.8% on 28 July ('Black Tuesday', chip stocks sold on AI peak-out fears) and then posted its largest one-day gain on record, +17.9%, on 31 July. Our data matches the closing moves reported by the Korea Herald, Edaily and the Korea Times (see Sources).
+*Left: beta of each stock (above the dashed line = moves more than its market). Right: Nvidia's daily returns against the S&P 500, with the fitted regression line.*
 
-
-## 9. The Portfolio Dashboard
-
-The Streamlit dashboard lets the client test their own mix: pick stocks (or a quick preset such as Korea only), choose the benchmark, the period (1 to 5 years or custom), the weighting rule (equal, inverse volatility or custom sliders) and the currency (US dollar, Korean won or local). Every number updates: KPI cards with benchmark comparisons, plain-English key insights, a stock board with one card per company, a full scorecard (Sharpe, Sortino, Calmar, VaR, best and worst day), risk, correlation and beta tabs, a glossary and a CSV download. With the default settings, $10,000 grows to $32,268, the same result as in this report. Live link: panthers-portfolio-dashboard.streamlit.app
-
-![Dashboard overview: KPI cards, insight banner and the bottom tab bar.](figures/16_dashboard_overview.png)
-
-*Dashboard overview: KPI cards, insight banner and the bottom tab bar.*
+Why the home market matters: Samsung Electronics's beta is 1.23 against KOSPI but only 0.23 against the S&P 500 on the same date. That doesn't mean Samsung is safe; the two markets are simply never open at the same time. We also tested whether beta is stable: we fitted it on the first 80% of days and checked it on the last 20%. It still worked well for 3 of 9 stocks (Samsung Electronics, SK Hynix, Nvidia), so a single beta number should be used with care.
 
 
-## 10. Recommendations
+## 8. When did risk rise? (extra question)
 
-- Mix Korean and US stocks instead of holding one market: Cross-market correlation is only 0.02. Korea-only (equal weight) had 35.7% volatility and US-only 21.9%; the combined portfolio had 20.5% with a higher annual return (25.7% vs 21.7% and 24.3%).
-- For a cautious client, weight by inverse volatility: Volatility falls from 20.5% to 17.7% and max drawdown from -33.9% to -29.5%, at a cost of 2.3 percentage points of annual return (Sharpe 1.11 -> 1.15).
-- Cap the most volatile stock (SK Hynix): Moving 20% of the portfolio from SK Hynix (59% volatility) to JPMorgan Chase (24%) would have cut volatility from 20.5% to 18.0%, with annual return changing from 25.7% to 20.8%.
-- Treat high-beta stocks as the risk drivers: Nvidia (beta 2.23) amplifies market moves, Exxon Mobil (beta 0.35) dampens them. Clients who cannot tolerate deep drops should hold more low-beta names.
+![Yearly swing measured over the previous 60 trading days. KOSPI peaked at about ±86% (06 Aug 2026); the S&P 500 at ±33% (13 May 2025).](figures/13_rolling_vol.png)
 
-Estimates use the past five years and assume daily rebalancing without costs. Past performance does not guarantee future results. Educational analysis, not investment advice.
+*Yearly swing measured over the previous 60 trading days. KOSPI peaked at about ±86% (06 Aug 2026); the S&P 500 at ±33% (13 May 2025).*
+
+We matched the spikes to well-known events and checked each date in our own data (in local currency): the June 2022 US bear market; the 5 August 2024 yen carry-trade sell-off (KOSPI -8.8% that day); the 27 January 2025 DeepSeek AI news (Nvidia -17.0%); and the April 2025 US tariff shock (S&P 500 -4.8% on 3 April). The biggest spike came in July 2026: KOSPI fell -10.8% on 28 July ('Black Tuesday', when chip stocks were sold on fears that the AI boom had peaked) and then rose +17.9% on 31 July, its biggest one-day gain on record. Our numbers match what the Korea Herald, Edaily and the Korea Times reported (see Sources).
+
+
+## 9. Our dashboard
+
+We built a Streamlit dashboard so the client can test their own mix instead of trusting ours. They can pick stocks (or a quick preset like 'Korea only'), the benchmark, the period (1 to 5 years or custom dates), the weighting rule (equal, 'Calm' or their own sliders) and the currency (dollar, won or each stock's own). Every number updates: summary cards, plain-English insights, one card per company, a full scorecard, risk, correlation and beta pages, a glossary and a CSV download. With the default settings, $10,000 grows to $32,268, the same result as in this report. Live link: panthers-portfolio-dashboard.streamlit.app
+
+![The dashboard's main page: summary cards, the key insight and the tab bar.](figures/16_dashboard_overview.png)
+
+*The dashboard's main page: summary cards, the key insight and the tab bar.*
+
+
+## 10. What we would tell the client
+
+- Mix both markets instead of holding just one: A Korean and a US stock barely move together (correlation 0.02). Korean stocks alone swung about ±36% a year and US stocks alone ±22%, but the mix only ±20%, and it grew faster (25.7% a year vs 21.7% and 24.3%).
+- For a careful client, use the 'Calm' weighting (inverse volatility): Putting more money in calmer stocks cuts the yearly swing from ±20.5% to ±17.7% and the worst fall from 33.9% to 29.5%, for about 2.3 percentage points less growth per year.
+- Limit the riskiest stock (SK Hynix): Moving 20% of the money from SK Hynix (swing ±59%) to JPMorgan Chase (±24%) would have cut the portfolio's swing from ±20.5% to ±18.0%. In hindsight it would also have lowered growth from 25.7% to 20.8% a year, because SK Hynix was the best performer: less risk usually means less return.
+- Know which stocks magnify the market: Nvidia (beta 2.23) tends to move about 2.2x as much as its market; Exxon Mobil (beta 0.35) moves much less. A client who cannot stand deep drops should hold more low-beta stocks.
+
+These results cover the past five years, with daily rebalancing and no costs. Past results do not guarantee future ones. This is a student analysis, not investment advice.
 
 
 ## 11. Limitations
 
-- Currency: results are for a US-dollar investor. A Korean investor (in won) would see different numbers; the dashboard can switch currency.
-- Hindsight bias: the nine stocks are large, well-known companies today.
-- Five years is roughly one market cycle; beta and correlation change over time.
-- No fees, taxes or slippage; daily rebalancing is a simplification.
+- Currency: we show a US-dollar investor's view. A Korean investor (in won) would see different numbers; the dashboard can switch currency.
+- Hindsight: we chose nine companies that are famous today, which flatters past results.
+- Five years is about one market cycle; beta and correlation change over time.
+- No fees, taxes or trading costs, and daily rebalancing is a simplification.
 
 
 ## Sources
