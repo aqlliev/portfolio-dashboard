@@ -45,6 +45,13 @@ roll = pd.DataFrame({"KOSPI": A.rolling_vol(r["^KS11"]), "S&P 500": A.rolling_vo
 fx = A.load_fx()
 fx0, fx1 = fx.loc[prices.index[0]:].iloc[0], fx.loc[:prices.index[-1]].iloc[-1]
 recs = A.recommendations(F)
+SC_PORT = A.scorecard(pd.DataFrame({
+    "Equal weight": F["port_eq"],
+    "Inverse volatility": F["port_iv"],
+    "S&P 500": r["^GSPC"],
+    "KOSPI": r["^KS11"],
+}))
+CONTRIB = A.contributions(r[stocks], F["w_eq"]).sort_values(ascending=False)
 pct = lambda x: f"{x:.1%}"
 
 
@@ -68,8 +75,9 @@ def table_kpi():
     names = {"Equal weight": "Our portfolio (equal split)", "Inverse volatility": "'Calm' portfolio (inverse volatility)",
              "S&P 500": "S&P 500 index (USA)", "KOSPI": "KOSPI index (Korea)"}
     rows = [[names.get(n, n), money(K.loc[n, "$1,000 becomes"]), pct(K.loc[n, "Annual return"]),
-             "±" + pct(K.loc[n, "Volatility"]), pct(K.loc[n, "Max drawdown"]), f"{K.loc[n, 'Sharpe']:.2f}"] for n in K.index]
-    return ["Portfolio or index", "$1,000 became", "Growth/yr", "Yearly swing", "Worst fall", "Sharpe"], rows
+             "±" + pct(K.loc[n, "Volatility"]), pct(K.loc[n, "Max drawdown"]), f"{K.loc[n, 'Sharpe']:.2f}",
+             f"{SC_PORT.loc[n, 'sortino']:.2f}", pct(SC_PORT.loc[n, "VaR 95% (1 day)"])] for n in K.index]
+    return ["Portfolio or index", "$1,000 became", "Growth/yr", "Swing", "Worst fall", "Sharpe", "Sortino", "VaR 95%"], rows
 
 
 def table_measures():
@@ -100,13 +108,15 @@ SOURCES = [
     ("Korea Times, 31 Jul 2026: KOSPI rockets 18% in record-breaking rally",
      "https://koreatimes.co.kr/economy/20260731/kospi-rockets-18-in-record-breaking-rally"),
     ("Live dashboard", "https://panthers-portfolio-dashboard.streamlit.app/"),
+    ("GitHub repository (source code, notebook, unit tests, report)", "https://github.com/aqlliev/portfolio-dashboard"),
 ]
 
 report = [
     ("title", TITLE),
-    ("p", f"Team 6, Python Panthers: {TEAM}. {COURSE}."),
+    ("p", f"Team 6 (Python Panthers) — Authors: {TEAM}. {COURSE}."),
     ("p", f"Data: Yahoo Finance daily prices, {F['start']} to {F['end']} ({F['days']:,} trading days). All money amounts are in "
-          "US dollars. This is a student project analysing past data, not investment advice."),
+          "US dollars. Live web app: panthers-portfolio-dashboard.streamlit.app · Repo: github.com/aqlliev/portfolio-dashboard. "
+          "This is a student project analysing past data, not investment advice."),
     ("kpis", [(money(eq["$1,000 becomes"]), "what $1,000 in our 9-stock portfolio became"),
               (money(spx["$1,000 becomes"]), "what $1,000 in the S&P 500 index became"),
               (f"{eq['Sharpe']:.2f}", f"Sharpe ratio, return per unit of risk (S&P 500: {spx['Sharpe']:.2f})"),
@@ -181,10 +191,15 @@ report = [
             f"{money(eq['$1,000 becomes'])}, S&P 500 {money(spx['$1,000 becomes'])}, KOSPI {money(ksp['$1,000 becomes'])}."),
     ("table", table_kpi()),
     ("p", f"Our equal-split portfolio grew {pct(eq['Annual return'])} per year with a yearly swing of ±{pct(eq['Volatility'])}. "
-          f"Its Sharpe ratio of {eq['Sharpe']:.2f} (against {spx['Sharpe']:.2f} for the S&P 500) shows that the extra return "
-          f"was not just a reward for extra risk. Single stocks swung between ±{S.loc[stocks, 'volatility'].min():.0%} and "
-          f"±{S.loc[stocks, 'volatility'].max():.0%} a year, but the portfolio only about ±{eq['Volatility']:.0%}: that is diversification at work. We also tested a 'Calm' rule (inverse volatility), "
-          "which puts more money in calmer stocks: it earned a bit less but swung less and fell less."),
+          f"Its Sharpe ratio of {eq['Sharpe']:.2f} (Sortino {SC_PORT.loc['Equal weight', 'sortino']:.2f}, 1-day VaR 95% "
+          f"{pct(SC_PORT.loc['Equal weight', 'VaR 95% (1 day)'])}) beats the S&P 500 (Sharpe {spx['Sharpe']:.2f}, Sortino "
+          f"{SC_PORT.loc['S&P 500', 'sortino']:.2f}), showing that the extra return was not just a reward for extra risk. "
+          f"Using Carino compounded attribution (matching the dashboard), {A.name(CONTRIB.index[0])} contributed "
+          f"{CONTRIB.iloc[0]:+.1%} and {A.name(CONTRIB.index[1])} contributed {CONTRIB.iloc[1]:+.1%} out of the portfolio's "
+          f"{CONTRIB.sum():+.1%} total return. Single stocks swung between ±{S.loc[stocks, 'volatility'].min():.0%} and "
+          f"±{S.loc[stocks, 'volatility'].max():.0%} a year, while the mix swung only about ±{eq['Volatility']:.0%}. "
+          "We also tested a 'Calm' rule (inverse volatility), which puts more money in calmer stocks: it earned a bit less "
+          "but swung less, fell less, and delivered an even higher Sharpe ratio."),
 
     ("h", "7. Our model: beta"),
     ("p", "Beta answers one question: when the market moves 1%, how much does the stock tend to move? We estimate it with a "
@@ -213,14 +228,21 @@ report = [
           f"boom had peaked) and then rose {r_local.loc['2026-07-31', '^KS11']:+.1%} on 31 July, its biggest one-day gain on "
           "record. Our numbers match what the Korea Herald, Edaily and the Korea Times reported (see Sources)."),
 
-    ("h", "9. Our dashboard"),
-    ("p", "We built a Streamlit dashboard so the client can test their own mix instead of trusting ours. They can pick stocks "
-          "(or a quick preset like 'Korea only'), the benchmark, the period (1 to 5 years or custom dates), the weighting rule "
-          "(equal, 'Calm' or their own sliders) and the currency (dollar, won or each stock's own). Every number updates: "
-          "summary cards, plain-English insights, one card per company, a full scorecard, risk, correlation and beta pages, a "
-          f"glossary and a CSV download. With the default settings, $10,000 grows to {money(10 * eq['$1,000 becomes'])}, the "
-          "same result as in this report. Live link: panthers-portfolio-dashboard.streamlit.app"),
-    ("img", "16_dashboard_overview.png", "The dashboard's main page: summary cards, the key insight and the tab bar."),
+    ("h", "9. Our interactive web dashboard"),
+    ("p", "We built and deployed a live Streamlit web app (panthers-portfolio-dashboard.streamlit.app) backed by the exact same "
+          "analysis.py engine and covered by automated pytest unit tests (tests/test_analysis.py). Clients can expand any of the "
+          "four collapsible sidebar panels (Portfolio, Compare & period, Strategy, Display) or hide the sidebar completely for "
+          "full-screen charts. They can choose stocks or quick presets, switch between S&P 500 and KOSPI benchmarks, test 1Y–5Y "
+          "or custom date ranges, pick Equal, 'Calm' (inverse-volatility), or custom slider weights, and toggle $ USD, ₩ KRW, or "
+          "Local currency alongside Global (green-up) or Korean (red-up) colour conventions."),
+    ("p", "A top view switcher moves across six lazy-rendered workspaces — Overview, Stocks, Risk, Diversify, Beta, and Data — "
+          "covering 3×2 KPI cards, plain-English insights, stock kanban cards, a sortable full scorecard (including textbook "
+          "Sortino downside deviation, Calmar, and 1-day VaR 95%), Carino compounded return attribution, correlation heatmaps, "
+          "home-index beta regressions with symmetric timezone warnings, a clean card-based glossary, and CSV export. A top-right "
+          "Live Market button also opens a dark bento-grid Market Heatmap fetching real-time 1-day stock and index moves from "
+          f"Yahoo Finance (with automatic CSV fallback). Under default settings, $10,000 grows to {money(10 * eq['$1,000 becomes'])}, "
+          "matching this report to the dollar."),
+    ("img", "16_dashboard_overview.png", "The live Panthers Portfolio Dashboard: collapsible sidebar, top view navigation, Live Market heatmap button, KPI cards, and insights."),
 
     ("h", "10. What we would tell the client"),
     ("bullets", [f"{t}: {d}" for t, d in recs]),
@@ -294,9 +316,9 @@ class Report(FPDF):
 
     def footer(self):
         self.set_y(-12)
-        self.set_font(self.font_name, "I", 8)
+        self.set_font(self.font_name, "I", 7.8)
         self.set_text_color(*MUTED)
-        self.cell(0, 8, self.txt(f"Team 6 · Python Panthers  |  Korea vs US tech since COVID  |  page {self.page_no()}"),
+        self.cell(0, 8, self.txt(f"Team 6 (Python Panthers): {TEAM}  |  page {self.page_no()}"),
                   align="C")
 
 
@@ -317,7 +339,7 @@ def report_pdf(blocks, path):
 
     def img_size(name):
         """Width on the page (mm) and the matching height, from the picture's own aspect ratio."""
-        w = 104 if "heatmap" in name else (150 if "dashboard" in name else 136)
+        w = 102 if "heatmap" in name else (132 if "dashboard" in name else 132)
         with Image.open(FIG / name) as im:
             return w, w * im.height / im.width
 
@@ -344,19 +366,19 @@ def report_pdf(blocks, path):
         elif kind == "p":
             pdf.set_font(F_, "", 9.5)
             pdf.set_text_color(*INK)
-            pdf.multi_cell(0, 4.8, T(b[1]), new_x="LMARGIN", new_y="NEXT")
-            pdf.ln(1.2)
+            pdf.multi_cell(0, 4.6, T(b[1]), align="L", new_x="LMARGIN", new_y="NEXT")
+            pdf.ln(0.9)
         elif kind == "bullets":
             pdf.set_font(F_, "", 9.5)
             pdf.set_text_color(*INK)
             for x in b[1]:
                 y = pdf.get_y()
                 pdf.set_fill_color(*ACCENT)
-                pdf.ellipse(pdf.l_margin + 1, y + 1.7, 1.4, 1.4, style="F")
+                pdf.ellipse(pdf.l_margin + 1, y + 1.6, 1.4, 1.4, style="F")
                 pdf.set_x(pdf.l_margin + 5)
-                pdf.multi_cell(W - 5, 4.8, T(x), new_x="LMARGIN", new_y="NEXT")
-                pdf.ln(0.8)
-            pdf.ln(0.5)
+                pdf.multi_cell(W - 5, 4.6, T(x), align="L", new_x="LMARGIN", new_y="NEXT")
+                pdf.ln(0.6)
+            pdf.ln(0.4)
         elif kind == "kpis":                  # row of stat cards under the title
             pdf.ln(2)
             n, gap = len(b[1]), 4
@@ -395,7 +417,8 @@ def report_pdf(blocks, path):
             pdf.set_draw_color(231, 229, 228)
             pdf.set_fill_color(255, 255, 255)
             widths = {"#": (6, 40, 80, 14, 14), "Number": (38, 100, 36),
-                      "Stock": (36, 15, 22, 17, 19, 17, 13, 11)}.get(head[0])   # wider text columns
+                      "Stock": (36, 15, 22, 17, 19, 17, 13, 11),
+                      "Portfolio or index": (44, 21, 17, 16, 18, 14, 14, 16)}.get(head[0])   # wider text columns
             with pdf.table(text_align="LEFT", line_height=4, first_row_as_headings=True, col_widths=widths,
                            headings_style=__import__("fpdf").fonts.FontFace(emphasis="BOLD", fill_color=(244, 244, 245)),
                            borders_layout="HORIZONTAL_LINES") as t:
