@@ -148,11 +148,12 @@ def clean(px):
         px = px.iloc[:-1]
     step("Drop incomplete last row(s)", "the latest day was missing US prices (market not closed yet)", n, len(px))
 
-    # Step 6: align the Korean and US calendars by forward-filling short gaps
+    # Step 6: align the Korean and US calendars by forward-filling holiday gaps (up to 5 trading days
+    # so multi-day Korean holidays like Chuseok / Lunar New Year don't drop active US trading days)
     n = len(px)
     gaps = int(px.isna().sum().sum())
-    px = px.ffill(limit=3)
-    step(f"Forward-fill gaps of <=3 days ({gaps} cells)",
+    px = px.ffill(limit=5)
+    step(f"Forward-fill gaps of <=5 days ({gaps} cells)",
          "KR and US holidays differ; a closed market keeps its last price", n, len(px))
 
     # Step 7: drop anything still missing (e.g. the very first rows)
@@ -210,8 +211,13 @@ def to_long(px):
 # ---------------------------------------------------------------------------
 def annual_return(r):
     """Compound annual growth rate (CAGR) from daily returns."""
+    if len(r) == 0:
+        return np.nan
     years = len(r) / TRADING_DAYS
-    return (1 + r).prod() ** (1 / years) - 1
+    total = (1 + r).prod()
+    if total <= 0:
+        return -1.0
+    return total ** (1 / years) - 1
 
 
 def annual_vol(r):
@@ -226,6 +232,8 @@ def max_drawdown(values):
     We walk through the series once, remembering the highest value so far (the peak).
     At each day the drawdown is value / peak - 1. The most negative one is the answer.
     """
+    if len(values) == 0:
+        return np.nan
     peak = values.iloc[0]
     worst = 0.0
     for v in values:
@@ -244,7 +252,8 @@ def drawdown_series(values):
 
 def sharpe(r, rf=RISK_FREE):
     """Sharpe ratio = (annual return - risk-free rate) / annual volatility."""
-    return (annual_return(r) - rf) / annual_vol(r)
+    vol = annual_vol(r)
+    return (annual_return(r) - rf) / vol if pd.notna(vol) and vol > 0 else np.nan
 
 
 def rolling_vol(r, window=60):
@@ -337,7 +346,10 @@ def equal_weights(columns):
 def inverse_vol_weights(r):
     """Second weighting rule: weight each stock by 1 / its volatility,
     so calmer stocks get more money."""
-    inv = 1 / annual_vol(r)
+    vol = annual_vol(r).replace(0, np.nan)
+    inv = (1 / vol).fillna(0.0)
+    if inv.sum() == 0:
+        return equal_weights(r.columns)
     return inv / inv.sum()
 
 
@@ -536,9 +548,13 @@ def convert_prices(px, fx, currency):
 # ---------------------------------------------------------------------------
 # 9. Extra client metrics (dashboard scorecard)
 # ---------------------------------------------------------------------------
-def sortino(r, rf=RISK_FREE):
-    """Like Sharpe, but only 'bad' volatility (days below zero) counts as risk."""
-    downside = r[r < 0].std() * np.sqrt(TRADING_DAYS)
+def sortino(r, rf=RISK_FREE, target=0.0):
+    """Like Sharpe, but only 'bad' volatility (returns below target) counts as risk.
+    Uses textbook downside deviation (RMS of min(r - target, 0) across all trading days)."""
+    if len(r) == 0:
+        return np.nan
+    downside_diff = np.minimum(r - target, 0.0)
+    downside = float(np.sqrt(np.mean(downside_diff ** 2)) * np.sqrt(TRADING_DAYS))
     return (annual_return(r) - rf) / downside if downside > 0 else np.nan
 
 
@@ -601,7 +617,93 @@ def drawdown_episode(values):
 
 
 def contributions(r, weights):
-    """Approximate share of the portfolio's gains coming from each stock:
-    sum over days of weight x daily return (daily rebalancing, like portfolio_returns)."""
+    """Compounded return contribution of each stock using Carino logarithmic linking
+    (daily rebalancing). Contributions sum exactly to the portfolio's total return."""
     w = normalise(weights, r.columns)
-    return (r * w).sum()
+    weighted = r * w
+    port_r = weighted.sum(axis=1)
+    if len(port_r) == 0:
+        return pd.Series(0.0, index=r.columns)
+    total_r = float((1 + port_r).prod() - 1)
+    # Daily linking factor k_t = ln(1 + R_t) / R_t (limit 1 as R_t -> 0)
+    kt = np.where(np.abs(port_r) > 1e-12, np.log1p(port_r) / port_r, 1.0)
+    K = float(np.log1p(total_r) / total_r) if abs(total_r) > 1e-12 else 1.0
+    return weighted.mul(kt / K, axis=0).sum()
+
+
+# ---------------------------------------------------------------------------
+# 10. Live market quotes (Yahoo Finance v8 chart API with CSV fallback)
+# ---------------------------------------------------------------------------
+def fetch_live_quotes(tickers=None, fallback_prices=None, timeout=5):
+    """Fetch latest live/intraday market quotes and 1-day percentage moves in parallel.
+
+    Returns (quotes_list, is_live, fetched_at_str):
+      each item in quotes_list is a dict with keys:
+        ticker, name, market, kind ('Stock' or 'Index'), price, change_pct, currency
+    Falls back cleanly to the latest two rows of `fallback_prices` if offline.
+    """
+    import json
+    import urllib.parse
+    import urllib.request
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import datetime, timezone
+
+    tickers = list(tickers) if tickers is not None else (list(STOCKS) + list(BENCHMARKS))
+
+    def _one(t):
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(t)}?interval=1d&range=5d"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            res = json.loads(resp.read().decode())["chart"]["result"][0]
+        meta = res["meta"]
+        closes = [c for c in res.get("indicators", {}).get("quote", [{}])[0].get("close", []) if c is not None]
+        px = meta.get("regularMarketPrice") or (closes[-1] if closes else None)
+        prev = closes[-2] if len(closes) >= 2 else (meta.get("previousClose") or meta.get("chartPreviousClose"))
+        chg = (px - prev) / prev if (px and prev) else 0.0
+        cur = meta.get("currency") or ("KRW" if is_korean(t) else "USD")
+        return {
+            "ticker": t,
+            "name": name(t),
+            "market": "KR" if is_korean(t) else "US",
+            "kind": "Index" if t in BENCHMARKS else "Stock",
+            "price": float(px),
+            "change_pct": float(chg),
+            "currency": cur,
+        }
+
+    quotes = []
+    live_ok = False
+    try:
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            futs = [pool.submit(_one, t) for t in tickers]
+            for f in futs:
+                try:
+                    quotes.append(f.result())
+                    live_ok = True
+                except Exception:
+                    pass
+    except Exception:
+        pass
+
+    # Fill any missing ticker from fallback_prices so the heatmap is always complete
+    seen = {q["ticker"] for q in quotes}
+    if fallback_prices is not None and len(fallback_prices) >= 2:
+        for t in tickers:
+            if t not in seen and t in fallback_prices.columns:
+                s = fallback_prices[t].dropna()
+                if len(s) >= 2:
+                    px, prev = float(s.iloc[-1]), float(s.iloc[-2])
+                    quotes.append({
+                        "ticker": t,
+                        "name": name(t),
+                        "market": "KR" if is_korean(t) else "US",
+                        "kind": "Index" if t in BENCHMARKS else "Stock",
+                        "price": px,
+                        "change_pct": (px - prev) / prev if prev else 0.0,
+                        "currency": "KRW" if is_korean(t) else "USD",
+                    })
+
+    order = {t: i for i, t in enumerate(tickers)}
+    quotes.sort(key=lambda q: order.get(q["ticker"], 999))
+    ts = datetime.now(timezone.utc).astimezone().strftime("%H:%M")
+    return quotes, live_ok, ts

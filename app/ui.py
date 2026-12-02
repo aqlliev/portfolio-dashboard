@@ -42,10 +42,22 @@ CURRENCY = {   # symbol, amount invested in the "money" KPI, label
     "Local": ("", 100, "Local currency (no FX)"),
 }
 
+# Shared Plotly config: hide the floating hover modebar so it never collides with legends/titles
+PLOTLY_CONFIG = {"displayModeBar": False, "responsive": True}
 
-# --- Number formatting -----------------------------------------------------
+
+# --- Number & text formatting ----------------------------------------------
 def pct(x, digits=1, sign=False):
     return f"{x:+.{digits}%}" if sign else f"{x:.{digits}%}"
+
+
+def article_for_pct(fraction, digits=1):
+    """Return 'an' or 'a' for a formatted percentage, e.g. 0.111 -> 'an' ('an 11.1%')."""
+    txt = f"{abs(fraction) * 100:.{digits}f}"
+    leading = txt.split(".")[0]
+    if leading in {"8", "11", "18"} or leading.startswith("8"):
+        return "an"
+    return "a"
 
 
 def money(x, sym, compact=True):
@@ -60,8 +72,6 @@ def money(x, sym, compact=True):
 
 
 # --- CSS ---------------------------------------------------------------------
-# Style: clean SaaS workspace. Warm light-grey canvas, white panels with hairline borders,
-# black primary buttons, small coloured status pills, compact Inter typography.
 CSS = """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
@@ -70,13 +80,18 @@ CSS = """
 :root { --ink:#18181b; --ink2:#52525b; --muted:#71717a; --line:#e7e5e4; --soft:#f4f4f5; --canvas:#f5f5f4; }
 html, body, .stMarkdown, .stText, button, input, textarea { font-family: 'Inter', system-ui, sans-serif; }
 h1, h2, h3, h4 { font-family: 'Inter', system-ui, sans-serif; letter-spacing: -0.3px; }
-.block-container { padding-top: 1.4rem; padding-bottom: 3rem; max-width: 1360px; }
+.block-container, [data-testid="stMainBlockContainer"] {
+  padding-top: 3.1rem !important; padding-bottom: 3rem !important;
+  padding-left: 2rem !important; padding-right: 2rem !important;
+  max-width: 100% !important; width: 100% !important;
+}
+header[data-testid="stHeader"] { background: transparent !important; height: 2.8rem !important; }
 .ms { font-family: 'Material Symbols Rounded'; font-weight: normal; font-style: normal; line-height: 1;
       display: inline-block; vertical-align: middle; font-size: 1.15em; font-variation-settings: 'FILL' 0, 'wght' 400; }
 
 /* Top bar: breadcrumb + team */
-.topbar { display: flex; justify-content: space-between; align-items: center; padding: 2px 0 14px 0;
-          border-bottom: 1px solid var(--line); margin-bottom: 18px; }
+.topbar { display: flex; justify-content: space-between; align-items: center; padding: 2px 0 12px 0;
+          border-bottom: 1px solid var(--line); margin-bottom: 14px; }
 .crumb { font-size: .84rem; color: var(--muted); }
 .crumb b { color: var(--ink); font-weight: 600; }
 .avatars { display: flex; align-items: center; }
@@ -86,15 +101,27 @@ h1, h2, h3, h4 { font-family: 'Inter', system-ui, sans-serif; letter-spacing: -0
 
 /* Page header */
 .page-title { font-size: 1.75rem; font-weight: 800; color: var(--ink); margin: 0 0 4px 0; letter-spacing: -0.6px; }
-.page-sub { color: var(--muted); font-size: .92rem; margin: 0 0 14px 0; }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px 0; }
+.page-sub { color: var(--muted); font-size: .92rem; margin: 0 0 12px 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px 0; }
 .chip { background: #fff; border: 1px solid var(--line); color: var(--ink2); border-radius: 8px;
-        padding: 3px 10px; font-size: .78rem; font-weight: 500; }
+        padding: 3px 10px; font-size: .78rem; font-weight: 500; white-space: nowrap; }
 .chip .ms { font-size: 1.05em; color: var(--muted); margin-right: 3px; }
+
+/* Top view navigation bar (clean, non-overlapping, mobile-safe) */
+.st-key-nav_wrap { margin: 2px 0 14px 0; }
+.st-key-nav_wrap [data-testid="stButtonGroup"] { width: 100%; }
+.st-key-nav_wrap [data-testid="stButtonGroup"] > div {
+  background: #ffffff; border: 1px solid var(--line); border-radius: 12px; padding: 4px; gap: 4px;
+  display: flex; flex-wrap: wrap; width: 100%;
+}
+.st-key-nav_wrap [data-testid="stButtonGroup"] button {
+  border-radius: 9px !important; padding: 7px 14px !important; font-weight: 600 !important;
+  flex: 1 1 auto; justify-content: center;
+}
 
 /* Announcement banner */
 .banner { display: flex; align-items: center; gap: 12px; background: #efefed; border: 1px solid var(--line);
-          border-radius: 14px; padding: 9px 10px 9px 10px; margin-bottom: 16px; }
+          border-radius: 14px; padding: 10px 12px; margin-bottom: 14px; }
 .banner .tile { width: 34px; height: 34px; border-radius: 9px; flex: none; display: flex; align-items: center;
                 justify-content: center; color: #fff; background: linear-gradient(135deg, #f97316, #ec4899 55%, #8b5cf6); }
 .banner .txt { flex: 1; font-size: .88rem; color: var(--ink2); }
@@ -102,17 +129,20 @@ h1, h2, h3, h4 { font-family: 'Inter', system-ui, sans-serif; letter-spacing: -0
 .banner a.btn { background: #fff; border: 1px solid var(--line); border-radius: 9px; padding: 6px 12px; font-size: .8rem;
                 font-weight: 600; color: var(--ink) !important; text-decoration: none; white-space: nowrap; }
 
-/* Stat cards */
-.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(138px, 1fr)); gap: 10px; margin-bottom: 8px; }
-.kpi { background: #fff; border-radius: 14px; padding: 14px 16px 12px 16px; border: 1px solid var(--line); }
-.kpi .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; margin-bottom: 14px; }
+/* Stat cards: balanced 3x2 grid (6 cards) and 4x1 grid (4 cards) */
+.kpi-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 10px; }
+.kpi-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.kpi { background: #fff; border-radius: 14px; padding: 14px 16px 12px 16px; border: 1px solid var(--line);
+       border-top: 3px solid var(--kpi-accent, transparent); }
+.kpi .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 12px; }
 .kpi .ic { width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--line); display: flex;
            align-items: center; justify-content: center; color: var(--ink); flex: none; }
 .kpi .ic .ms { font-size: 1.25rem; }
-.kpi .cmp { font-size: .72rem; color: var(--muted); text-align: right; line-height: 1.5; }
-.kpi .value { color: var(--ink); font-size: 1.45rem; font-weight: 700; letter-spacing: -0.5px; white-space: nowrap; }
-.kpi .label { color: var(--muted); font-size: .8rem; margin-top: 1px; }
-.badge { display: inline-block; border-radius: 6px; padding: 1px 6px; font-weight: 600; font-size: .72rem; border: 1px solid; }
+.kpi .cmp { font-size: .74rem; color: var(--muted); text-align: right; line-height: 1.5; min-width: 0; }
+.kpi .value { color: var(--ink); font-size: 1.5rem; font-weight: 700; letter-spacing: -0.5px; white-space: nowrap; }
+.kpi .label { color: var(--muted); font-size: .8rem; margin-top: 2px; }
+.badge { display: inline-block; border-radius: 6px; padding: 1px 7px; font-weight: 600; font-size: .72rem;
+         border: 1px solid; white-space: nowrap; }
 .vs { white-space: nowrap; }
 
 /* Pills (status tags) */
@@ -143,162 +173,157 @@ h1, h2, h3, h4 { font-family: 'Inter', system-ui, sans-serif; letter-spacing: -0
 .tcard .facts { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 9px; }
 .tcard .fact { background: var(--soft); border-radius: 6px; padding: 2px 7px; font-size: .72rem; color: var(--ink2); }
 .tcard .fact .ms { font-size: 1.0em; color: var(--muted); margin-right: 2px; }
-.tcard .foot { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--soft);
-               padding-top: 8px; font-size: .74rem; color: var(--ink2); }
-.tcard .foot span .ms { font-size: 1.05em; color: var(--muted); margin-right: 2px; }
+.tcard .foot { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;
+               border-top: 1px solid var(--soft); padding-top: 8px; font-size: .74rem; color: var(--ink2); }
+.tcard .foot-item { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.tcard .foot-k { color: var(--muted); font-weight: 500; }
+.tcard .foot-v { color: var(--ink); font-weight: 600; }
+
+/* Glossary cards (untruncated, scannable) */
+.glossary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 6px 0 18px 0; }
+.gcard { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.gcard .ghead { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.gcard .gterm { font-weight: 700; font-size: .9rem; color: var(--ink); }
+.gcard .gdesc { font-size: .83rem; color: var(--ink2); line-height: 1.45; }
 
 /* Section headers, takeaways, charts as white panels */
-.section { font-size: 1.02rem; font-weight: 700; color: var(--ink); margin: 18px 0 2px 0; }
-.section-sub { color: var(--muted); font-size: .84rem; margin: 0 0 8px 0; }
-.takeaway { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; color: var(--ink2);
-            font-size: .86rem; margin: 2px 0 14px 0; }
+.section { font-size: 1.02rem; font-weight: 700; color: var(--ink); margin: 16px 0 2px 0; }
+.section-sub { color: var(--muted); font-size: .84rem; margin: 0 0 8px 0; line-height: 1.35; }
+.takeaway { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 9px 13px; color: var(--ink2);
+            font-size: .86rem; margin: 4px 0 14px 0; }
 .takeaway .ms { color: #f59e0b; }
-[data-testid="stPlotlyChart"] { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 6px 8px; }
+[data-testid="stPlotlyChart"] { background: #fff; border: 1px solid var(--line); border-radius: 14px;
+                                 padding: 8px 10px 4px 10px; overflow: hidden; }
 [data-testid="stDataFrame"] { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 
-/* Tabs as a floating glass dock at the bottom of the screen (like a mobile app tab bar).
-   Auto-hides while scrolling down, comes back on scroll up or when scrolling stops (see DOCK_JS). */
-.block-container { padding-bottom: 8rem !important; }
-.stElementContainer:has(> [data-testid="stHtml"]) { display: none; }   /* the script holder takes no space */
-.stTabs [role="tablist"] {
-  position: fixed !important; left: 50%; bottom: 18px; z-index: 999990;
-  transform: translateX(-50%); width: auto; max-width: calc(100vw - 20px);
-  display: flex; gap: 2px; padding: 6px; overflow: visible; border: none;
-  background: linear-gradient(180deg, rgba(255,255,255,.72), rgba(255,255,255,.48));
-  backdrop-filter: blur(24px) saturate(190%); -webkit-backdrop-filter: blur(24px) saturate(190%);
-  border-radius: 28px; outline: 1px solid rgba(255,255,255,.75);
-  box-shadow: 0 18px 40px rgba(15,23,42,.18), 0 3px 8px rgba(15,23,42,.08),
-              inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 1px rgba(255,255,255,.35);
-  transition: transform .6s cubic-bezier(.22,1.25,.36,1), opacity .35s ease;
-}
-body.dock-hidden .stTabs [role="tablist"] {
-  transform: translate(-50%, calc(100% + 44px)) scale(.92); opacity: 0; pointer-events: none;
-}
-.stTabs [data-testid="stTab"] {
-  position: relative; min-width: 68px; height: auto; padding: 7px 10px 6px 10px !important; border: none !important;
-  border-radius: 22px; background: transparent !important; box-shadow: none !important;
-  transition: transform .25s cubic-bezier(.3,1.4,.5,1);
-}
-.stTabs [data-testid="stTab"]:hover { transform: translateY(-2px); }
-.stTabs [data-testid="stTab"]:active { transform: scale(.9); }
-.stTabs [data-testid="stTab"]::after, .stTabs [data-testid="stTab"]::before { display: none !important; }
-.stTabs [data-testid="stTab"] [data-testid="stMarkdownContainer"] { position: relative; z-index: 1; }
-.stTabs [data-testid="stTab"] p {
-  display: flex; flex-direction: column; align-items: center; gap: 3px; margin: 0;
-  font-size: .68rem !important; font-weight: 600; color: #52525b; line-height: 1.1; white-space: nowrap;
-}
-.stTabs [data-testid="stTab"] p span[role="img"] {
-  display: block !important; font-size: 1.45rem; line-height: 1; vertical-align: middle !important; color: #3f3f46;
-  transition: transform .35s cubic-bezier(.3,1.5,.5,1), color .25s;
-}
-.stTabs [data-testid="stTab"][aria-selected="true"] p { color: #18181b; }
-.stTabs [data-testid="stTab"][aria-selected="true"] p span[role="img"] { color: #257de0; transform: scale(1.12); }
-/* The moving "liquid" bubble behind the active tab: React Aria animates it between tabs */
-.stTabs .react-aria-SelectionIndicator {
-  display: block !important; position: absolute !important; inset: 0 !important; height: auto !important;
-  border-radius: 22px; z-index: 0;
-  background: linear-gradient(180deg, rgba(255,255,255,.98), rgba(255,255,255,.82)) !important;
-  box-shadow: 0 6px 16px rgba(37,125,224,.18), 0 1px 3px rgba(15,23,42,.10), inset 0 1px 0 #fff,
-              inset 0 0 0 1px rgba(37,125,224,.10);
-  transition: translate .5s cubic-bezier(.3,1.35,.45,1), width .5s cubic-bezier(.3,1.35,.45,1) !important;
-}
-@media (min-width: 769px) {
-  .stTabs [role="tablist"] { left: calc(50% + var(--sbw, 0px) / 2); max-width: calc(100vw - var(--sbw, 0px) - 24px); }
-}
-@media (max-width: 640px) {
-  .stTabs [role="tablist"] { width: calc(100vw - 20px); bottom: 12px; justify-content: space-between; }
-  .stTabs [data-testid="stTab"] { min-width: 0; flex: 1; padding: 7px 2px 6px 2px !important; }
-  .stTabs [data-testid="stTab"] p { font-size: .62rem !important; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .stTabs [role="tablist"], .stTabs [data-testid="stTab"], .stTabs .react-aria-SelectionIndicator { transition: none !important; }
-}
-
-/* Multiselect chips: light grey tags instead of solid black */
+/* Multiselect chips: light grey tags instead of solid black, cleanly padded */
 [data-testid="stMultiSelectTagsContainer"] [data-tag] { background: #f4f4f5 !important; color: var(--ink) !important;
-                                                        border: 1px solid var(--line); }
+                                                        border: 1px solid var(--line); font-size: .78rem; }
 [data-testid="stMultiSelectTagsContainer"] [data-tag] button { color: var(--muted) !important; }
+section[data-testid="stSidebar"] [data-testid="stMultiSelect"] [data-baseweb="select"] > div {
+  max-height: 196px; overflow-y: auto;
+}
 
-/* Buttons: black primary like the reference */
+/* Buttons: black primary */
 .stDownloadButton button[kind="primary"], .stButton button[kind="primary"] { background: #18181b; border-color: #18181b; }
 
-/* Sidebar: workspace panel */
+/* Sidebar: sleek collapsible workspace panel (auto-releases width when collapsed!) */
 section[data-testid="stSidebar"] { background: #ffffff; border-right: 1px solid var(--line); }
-@media (min-width: 769px) { section[data-testid="stSidebar"] { width: 330px !important; min-width: 330px !important; } }
+section[data-testid="stSidebar"][data-collapsed="true"] {
+  width: 0 !important; min-width: 0 !important; max-width: 0 !important; border-right: none !important;
+}
 section[data-testid="stSidebar"] [data-testid="stSidebarHeader"] { height: 2rem; }
 section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] { padding-top: 0; }
 section[data-testid="stSidebar"] label p { font-weight: 500; font-size: .8rem; color: var(--ink2); }
-section[data-testid="stSidebar"] [data-testid="stButtonGroup"] button { padding: 3px 10px !important; }
-section[data-testid="stSidebar"] [data-testid="stButtonGroup"] p { font-size: .82rem; }
+section[data-testid="stSidebar"] [data-testid="stButtonGroup"] button { padding: 3px 9px !important; }
+section[data-testid="stSidebar"] [data-testid="stButtonGroup"] p { font-size: .8rem; }
+section[data-testid="stSidebar"] [data-testid="stExpander"] {
+  background: #fafaf9; border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px;
+  overflow: hidden; transition: border-color .15s ease, background .15s ease;
+}
+section[data-testid="stSidebar"] [data-testid="stExpander"]:hover { border-color: #d6d3d1; }
+section[data-testid="stSidebar"] [data-testid="stExpander"] details summary {
+  padding: 10px 12px !important; font-weight: 600 !important; font-size: .85rem !important; color: var(--ink) !important;
+}
+section[data-testid="stSidebar"] [data-testid="stExpander"] details[open] {
+  background: #ffffff;
+}
+section[data-testid="stSidebar"] [data-testid="stExpander"] details > div {
+  padding: 2px 12px 12px 12px !important;
+}
+.sb-summary { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 12px 0; }
+.sb-chip { background: #f4f4f5; border: 1px solid var(--line); color: var(--ink2); border-radius: 7px;
+           padding: 2px 8px; font-size: .72rem; font-weight: 600; white-space: nowrap; }
+
+/* Top-right Live Market popover trigger button + dark Bento Heatmap */
+.st-key-live_market_btn button[data-testid="stPopoverButton"] {
+  background: #18181b !important; color: #ffffff !important; border: 1px solid #18181b !important;
+  border-radius: 10px !important; font-weight: 600 !important; font-size: .84rem !important;
+  padding: 6px 14px !important;
+}
+.st-key-live_market_btn button[data-testid="stPopoverButton"]:hover {
+  background: #27272a !important; border-color: #27272a !important;
+}
+.st-key-live_market_btn button[data-testid="stPopoverButton"] p,
+.st-key-live_market_btn button[data-testid="stPopoverButton"] span { color: #ffffff !important; }
+
+div[data-testid="stPopoverBody"] {
+  min-width: 400px; max-width: 460px; padding: 16px 18px !important;
+  border-radius: 18px !important; border: 1px solid #27272a !important; background: #0f172a !important;
+}
+div[data-testid="stPopoverBody"] [data-testid="stButtonGroup"] button {
+  background: #1e293b !important; color: #cbd5e1 !important; border-color: #334155 !important;
+  font-size: .76rem !important; padding: 3px 10px !important;
+}
+div[data-testid="stPopoverBody"] [data-testid="stButtonGroup"] button[aria-pressed="true"],
+div[data-testid="stPopoverBody"] [data-testid="stButtonGroup"] button[kind="segmented_controlActive"] {
+  background: #38bdf8 !important; color: #0f172a !important; border-color: #38bdf8 !important; font-weight: 700 !important;
+}
+div[data-testid="stPopoverBody"] button[kind="secondary"] {
+  background: #1e293b !important; color: #e2e8f0 !important; border: 1px solid #334155 !important;
+  border-radius: 9px !important; font-size: .82rem !important; padding: 4px 8px !important;
+}
+.mh-head { display: flex; justify-content: space-between; align-items: center; margin: 2px 2px 10px 2px; }
+.mh-title { color: #38bdf8; font-size: 1.02rem; font-weight: 700; letter-spacing: -0.2px; }
+.mh-meta { display: inline-flex; align-items: center; gap: 6px; font-size: .72rem; color: #94a3b8; font-weight: 500; }
+.mh-dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; display: inline-block;
+          box-shadow: 0 0 0 3px rgba(34, 197, 94, .25); }
+.mh-dot.cached { background: #f59e0b; box-shadow: 0 0 0 3px rgba(245, 158, 11, .25); }
+.mh-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 64px;
+           gap: 6px; margin: 8px 2px 0 2px; }
+.mh-tile { border-radius: 12px; padding: 8px 6px; display: flex; flex-direction: column;
+           align-items: center; justify-content: center; text-align: center; color: #ffffff;
+           transition: transform .15s ease, filter .15s ease; overflow: hidden;
+           box-shadow: inset 0 1px 0 rgba(255,255,255,.16); }
+.mh-tile:hover { transform: scale(1.02); filter: brightness(1.06); }
+.mh-tile.lg { grid-column: span 2; grid-row: span 2; }
+.mh-tile.hero { grid-column: span 3; grid-row: span 2; }
+.mh-tile.md { grid-column: span 2; grid-row: span 1; }
+.mh-tile.wide { grid-column: span 3; grid-row: span 1; }
+.mh-sym { font-weight: 800; font-size: .88rem; letter-spacing: -0.2px; line-height: 1.15; white-space: nowrap; }
+.mh-tile.lg .mh-sym, .mh-tile.hero .mh-sym { font-size: 1.06rem; }
+.mh-px { font-size: .74rem; font-weight: 600; opacity: .92; margin-top: 2px; white-space: nowrap; }
+.mh-tile.lg .mh-px, .mh-tile.hero .mh-px { font-size: .86rem; margin-top: 4px; }
+.mh-chg { font-size: .74rem; font-weight: 700; margin-top: 2px; white-space: nowrap; }
+.mh-tile.lg .mh-chg, .mh-tile.hero .mh-chg { font-size: .88rem; margin-top: 4px; }
+.mh-foot { margin: 10px 2px 0 2px; font-size: .7rem; color: #94a3b8; display: flex; justify-content: space-between; }
 .ws { display: flex; align-items: center; gap: 10px; padding: 8px; border: 1px solid var(--line); border-radius: 12px;
-      margin-bottom: 14px; }
+      margin-bottom: 12px; }
 .ws-logo { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
            background: #18181b; color: #fff; flex: none; }
 .ws-logo .ms { font-size: 1.35rem; }
 .ws-name { font-weight: 700; font-size: .92rem; color: var(--ink); line-height: 1.2; }
 .ws-tag { font-size: .66rem; font-weight: 700; background: #18181b; color: #fff; border-radius: 5px; padding: 1px 5px; margin-left: 4px; }
 .ws-mail { font-size: .74rem; color: var(--muted); }
-.sb-sec { display: flex; align-items: center; justify-content: space-between; font-size: .76rem; font-weight: 600;
-          color: var(--muted); margin: 10px 2px 2px 2px; }
-.sb-sec .l { display: flex; align-items: center; gap: 7px; color: var(--ink); font-size: .86rem; }
-.sb-sec .l .ms { font-size: 1.2rem; }
-.sb-foot { color: var(--muted); font-size: .74rem; line-height: 1.9; margin: 14px 2px 10px 2px; }
+.sb-foot { color: var(--muted); font-size: .74rem; line-height: 1.85; margin: 14px 2px 10px 2px; }
 .sb-foot .ms { font-size: 1.05em; margin-right: 5px; }
 .user { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
 .user .ph { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, #257de0, #00a888);
-            color: #fff; font-weight: 700; font-size: .8rem; display: flex; align-items: center; justify-content: center; }
+            color: #fff; font-weight: 700; font-size: .8rem; display: flex; align-items: center; justify-content: center; flex: none; }
 .user .n { font-weight: 600; font-size: .84rem; color: var(--ink); }
 .user .e { font-size: .72rem; color: var(--muted); }
 
-/* Phones */
-@media (max-width: 640px) {
-  .block-container { padding-top: 3.2rem; }
+/* Tablet & Phones */
+@media (max-width: 1024px) {
+  .kpi-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 768px) {
+  .block-container, [data-testid="stMainBlockContainer"] {
+    padding-top: 2.8rem !important; padding-left: 1rem !important; padding-right: 1rem !important; padding-bottom: 3.5rem !important;
+  }
   .page-title { font-size: 1.35rem; }
+  .kpi-grid, .kpi-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .glossary-grid { grid-template-columns: 1fr; }
   .kpi { padding: 10px 12px; }
   .kpi .value { font-size: 1.2rem; }
   .topbar .avatars { display: none; }
   .banner a.btn { display: none; }
+  .st-key-nav_wrap [data-testid="stButtonGroup"] button { padding: 6px 8px !important; font-size: .78rem !important; }
+}
+@media (max-width: 460px) {
+  .kpi-grid, .kpi-grid-4 { grid-template-columns: 1fr; }
 }
 </style>
-"""
-
-# Dock behaviour: hide while scrolling down, show on scroll up / when scrolling stops,
-# and bring the content into view when a tab is tapped. Runs once per page.
-DOCK_JS = """
-<script>
-(function () {
-  if (window.__panthersDock) return;
-  window.__panthersDock = true;
-  const body = document.body;
-  let last = 0, idle = null, quietUntil = 0;
-  function show() { body.classList.remove('dock-hidden'); }
-  // keep the dock centred over the main area: track how much of the screen the sidebar covers
-  setInterval(function () {
-    const sb = document.querySelector('section[data-testid="stSidebar"]');
-    const w = sb ? Math.max(0, Math.round(sb.getBoundingClientRect().right)) : 0;
-    body.style.setProperty('--sbw', w + 'px');
-  }, 300);
-  document.addEventListener('scroll', function (e) {
-    const el = (e.target === document) ? document.scrollingElement : e.target;
-    if (!el || !(el.getAttribute ? (el.getAttribute('data-testid') === 'stMain' || el === document.scrollingElement) : false)) return;
-    const y = el.scrollTop, d = y - last;
-    last = y;
-    if (Date.now() < quietUntil) return;
-    if (d > 4 && y > 80) body.classList.add('dock-hidden');
-    else if (d < -4) show();
-    clearTimeout(idle);
-    idle = setTimeout(show, 900);
-  }, true);
-  document.addEventListener('click', function (e) {
-    const tab = e.target.closest && e.target.closest('[data-testid="stTab"]');
-    if (!tab) return;
-    const tabs = tab.closest('.stTabs');
-    quietUntil = Date.now() + 900;
-    show();
-    setTimeout(function () { tabs.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
-  }, true);
-})();
-</script>
 """
 
 # Status-pill tones: (background, text, border)
@@ -319,11 +344,13 @@ def pill(text, tone="grey", icon_name=None):
     return f'<span class="pill" style="background:{bg};color:{fg};border-color:{bd}">{ic}{text}</span>'
 
 
-SIDEBAR_BRAND = (
-    '<div class="ws"><div class="ws-logo"><span class="ms">monitoring</span></div>'
-    '<div><div class="ws-name">Panthers Portfolio<span class="ws-tag">v2</span></div>'
-    '<div class="ws-mail">Korea vs US · 5-year backtest</div></div></div>'
-)
+def sidebar_brand(period_sub="5-year backtest"):
+    return (
+        '<div class="ws"><div class="ws-logo"><span class="ms">monitoring</span></div>'
+        '<div><div class="ws-name">Panthers Portfolio<span class="ws-tag">v2</span></div>'
+        f'<div class="ws-mail">Korea vs US · {period_sub}</div></div></div>'
+    )
+
 
 SIDEBAR_USER = (
     '<div class="user"><div class="ph">P6</div><div><div class="n">Team 6 · Python Panthers</div>'
@@ -368,32 +395,150 @@ def badge(text, good, conv):
 
 def kpi_card(label, value, sub_html="", accent=None, icon_name=None, tooltip=""):
     ic = f'<div class="ic">{icon(icon_name)}</div>' if icon_name else "<div></div>"
-    return (f'<div class="kpi" title="{tooltip}"><div class="top">{ic}<div class="cmp">{sub_html}</div></div>'
+    style_attr = f' style="--kpi-accent:{accent}"' if accent else ""
+    return (f'<div class="kpi"{style_attr} title="{tooltip}"><div class="top">{ic}<div class="cmp">{sub_html}</div></div>'
             f'<div class="value">{value}</div><div class="label">{label}</div></div>')
+
+
+def glossary_cards(items):
+    """Render glossary rows as clean, untruncated two-column cards."""
+    cards = []
+    for term, desc, better in items:
+        cards.append(
+            f'<div class="gcard"><div class="ghead"><span class="gterm">{term}</span>'
+            f'{pill(better, "grey")}</div><div class="gdesc">{desc}</div></div>'
+        )
+    return f'<div class="glossary-grid">{"".join(cards)}</div>'
+
+
+def _heat_color(chg, is_korean_conv=False):
+    """Shade-scaled tile background matching Market heatmap intensity."""
+    mag = abs(chg)
+    up = chg >= 0
+    if not is_korean_conv:
+        # Global: green up, coral/crimson red down (matches the reference heatmap)
+        if up:
+            if mag >= 0.03:
+                return "#166534"
+            if mag >= 0.012:
+                return "#228b22"
+            return "#4ade80" if mag < 0.004 else "#2e9e5b"
+        if mag >= 0.03:
+            return "#991b1b"
+        if mag >= 0.012:
+            return "#dc2626"
+        return "#ef5350"
+    # Korean convention: red up, blue down
+    if up:
+        if mag >= 0.03:
+            return "#991b1b"
+        if mag >= 0.012:
+            return "#dc2626"
+        return "#ef5350"
+    if mag >= 0.03:
+        return "#1e3a8a"
+    if mag >= 0.012:
+        return "#1d4ed8"
+    return "#3b82f6"
+
+
+HEAT_SHORT = {
+    "005930.KS": "Samsung",
+    "000660.KS": "SK Hynix",
+    "035420.KS": "Naver",
+    "105560.KS": "KB Fin.",
+    "AAPL": "AAPL",
+    "NVDA": "NVDA",
+    "MSFT": "MSFT",
+    "JPM": "JPM",
+    "XOM": "XOM",
+    "^GSPC": "S&P 500",
+    "^KS11": "KOSPI",
+}
+
+
+def market_heatmap_html(quotes, is_live, fetched_at, is_korean_conv=False):
+    """Bento-grid live Market heatmap styled with rounded colour-scaled tiles."""
+    dot_cls = "mh-dot" if is_live else "mh-dot cached"
+    status = f"Live · {fetched_at}" if is_live else f"Latest close · {fetched_at}"
+
+    # Sort by absolute daily move descending and assign gap-free bento tile spans
+    ordered = sorted(quotes, key=lambda q: abs(q["change_pct"]), reverse=True)
+    n = len(ordered)
+    tiles = []
+    for i, q in enumerate(ordered):
+        if n == 2:
+            size_cls = "hero"
+        elif n == 4:
+            size_cls = "wide"
+        elif n == 5:
+            size_cls = "hero" if i == 0 else "wide"
+        elif n >= 9:
+            # 3 large (2x2) + middle md (2x1) + wide (3x1) on last row if remainder == 2
+            rem = (n - 3) % 3
+            if i < 3:
+                size_cls = "lg"
+            elif rem == 2 and i >= n - 2:
+                size_cls = "wide"
+            else:
+                size_cls = "md"
+        else:
+            size_cls = "md"
+        bg = _heat_color(q["change_pct"], is_korean_conv=is_korean_conv)
+        sym_lbl = HEAT_SHORT.get(q["ticker"], q["ticker"])
+        chg = q["change_pct"]
+        arrow = "↑" if chg >= 0 else "↓"
+        if q["kind"] == "Index":
+            px_str = f"{q['price']:,.1f}"
+        elif q["currency"] == "KRW":
+            px_str = f"₩{q['price']:,.0f}"
+        else:
+            px_str = f"${q['price']:,.2f}"
+        tip = f"{q['name']} ({q['ticker']}): {px_str} ({chg:+.2%})"
+        tiles.append(
+            f'<div class="mh-tile {size_cls}" style="background:{bg}" title="{tip}">'
+            f'<div class="mh-sym">{sym_lbl}</div>'
+            f'<div class="mh-px">{px_str}</div>'
+            f'<div class="mh-chg">{arrow} {abs(chg):.2%}</div>'
+            f'</div>'
+        )
+
+    conv_note = "Red = up, blue = down" if is_korean_conv else "Green = up, red = down"
+    return (
+        f'<div class="mh-head"><span class="mh-title">Market heatmap</span>'
+        f'<span class="mh-meta"><span class="{dot_cls}"></span>{status}</span></div>'
+        f'<div class="mh-grid">{"".join(tiles)}</div>'
+        f'<div class="mh-foot"><span>1-day move · Yahoo Finance</span><span>{conv_note}</span></div>'
+    )
 
 
 def colored(x, conv, fmt="{:+.1%}"):
     """Return text coloured by sign, with an arrow so colour is not the only signal."""
     arrow = "▲" if x >= 0 else "▼"
     c = conv["up_text"] if x >= 0 else conv["down_text"]
-    return f'<span style="color:{c};font-weight:700">{arrow} {fmt.format(x)}</span>'
+    return f'<span style="color:{c};font-weight:700;white-space:nowrap">{arrow} {fmt.format(x)}</span>'
 
 
 # --- Plotly styling --------------------------------------------------------------
-def style(fig, height=420, title=None, legend=True):
-    """One consistent chart look: white card, light grid, readable fonts, unified hover."""
+def style(fig, height=420, title=None, legend=True, margin=None):
+    """One consistent chart look: white card, generous margins, automargin axes, clean top legend."""
+    top_margin = 62 if (title and legend) else (48 if (title or legend) else 22)
+    default_margin = dict(l=16, r=24, t=top_margin, b=24)
+    if margin:
+        default_margin.update(margin)
     fig.update_layout(
-        template="plotly_white", height=height,
-        title=dict(text=title, font=dict(size=16, color=INK, family="Inter")) if title else None,
-        font=dict(family="Inter, system-ui, sans-serif", size=13, color=INK_2),
+        template="plotly_white", height=height, autosize=True,
+        title=dict(text=title, x=0, xanchor="left", font=dict(size=15, color=INK, family="Inter")) if title else None,
+        font=dict(family="Inter, system-ui, sans-serif", size=12, color=INK_2),
         paper_bgcolor="#ffffff", plot_bgcolor="#ffffff",
-        margin=dict(l=10, r=10, t=60 if title else 20, b=10),
-        hoverlabel=dict(bgcolor="#ffffff", font_size=13, font_family="Inter"),
-        legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0, title=None) if legend else None,
+        margin=default_margin,
+        hoverlabel=dict(bgcolor="#ffffff", font_size=12, font_family="Inter"),
+        legend=dict(orientation="h", y=1.04, yanchor="bottom", x=0, xanchor="left", title=None,
+                    font=dict(size=12)) if legend else None,
         showlegend=legend,
     )
-    fig.update_xaxes(showgrid=False, linecolor="#d1d5db", ticks="outside", tickcolor="#d1d5db")
-    fig.update_yaxes(gridcolor=GRID, zerolinecolor="#d1d5db")
+    fig.update_xaxes(showgrid=False, linecolor="#d1d5db", ticks="outside", tickcolor="#d1d5db", automargin=True)
+    fig.update_yaxes(gridcolor=GRID, zerolinecolor="#d1d5db", automargin=True)
     return fig
 
 

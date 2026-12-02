@@ -1,5 +1,7 @@
 # Korea vs US tech since COVID: what would a 5-year portfolio have done?
 
+**Live dashboard:** https://panthers-portfolio-dashboard.streamlit.app/
+
 **Team 6, Python Panthers**: Qodiriy Aqlliev, Diyorbek Davlatov, Saidakhror Saidkamolov
 Programming for Business Analytics (400244-001). Project: *Build and Track a Portfolio: Stock Market Dashboard*.
 
@@ -17,6 +19,9 @@ pip install -r requirements-dev.txt   # app + notebook + PDF builder (the app al
 
 # 2. open the dashboard
 streamlit run app/streamlit_app.py
+
+# 2b. run the unit tests (financial calculations + UI formatters)
+pytest -q
 
 # 3. the analysis notebook: open notebook/analysis.ipynb in Jupyter / VS Code and "Run All"
 #    or run it from the command line:
@@ -45,7 +50,7 @@ python slides/pattern_fills.py      # hatched / dotted bars
 |---|---|
 | `analysis.py` | All shared functions: download with CSV fallback, cleaning (with log), returns, volatility, **our own `max_drawdown()`**, **beta via `LinearRegression`**, portfolio weights, Sharpe, findings and recommendations |
 | `notebook/analysis.ipynb` | Business question, data loading, cleaning, analysis (Q1-Q5 + beta), 15 charts, recommendations, conclusions |
-| `app/streamlit_app.py` | Portfolio Dashboard: currency switch ($/₩/local), quick picks, stocks, benchmark, period buttons, weighting rule, KPI cards, key insights, stock cards, scorecard, yearly heatmap, risk, diversification, beta, glossary, CSV download |
+| `app/streamlit_app.py` | Portfolio Dashboard: collapsible sidebar controls, live Market Heatmap popover (Yahoo Finance 1-day quotes), currency switch ($/₩/local), quick picks, benchmark, period buttons, weighting rule, KPI cards, key insights, stock cards, scorecard, yearly heatmap, risk, diversification, beta, glossary, CSV download |
 | `app/ui.py` | Dashboard look and feel: colour palette (chosen by job, colour-blind checked), CSS, cards, chart style |
 | `build_docs.py` | Builds `report/report.pdf` (and `report.md`) with every number computed from the data |
 | `data/prices.csv` | Cached daily adjusted close prices (232 KB) |
@@ -55,7 +60,7 @@ python slides/pattern_fills.py      # hatched / dotted bars
 | `assets/fonts/` | Inter font used by the PDF report (SIL Open Font License) |
 | `ai_log.md` | AI-use log **template**, to be filled in by the team |
 | `contribution_sheet.md` | Contribution sheet, **unsigned** |
-| `docs/claude_build_prompt.md` | The prompt we gave Claude Code to scaffold the project (evidence for the AI-use log) |
+| `tests/test_analysis.py` | Unit tests for `analysis.py` (drawdown, Sortino downside deviation, Carino attribution, FX conversion, beta, cleaning, live quotes) and `app/ui.py` |
 | `requirements.txt` / `requirements-dev.txt` | Libraries for the app / extra libraries for the notebook and the PDF builder |
 
 ## Assumptions
