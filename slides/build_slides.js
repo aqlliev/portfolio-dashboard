@@ -217,7 +217,7 @@ const HATCH_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="
     objectName: "cover details" });
   s.addImage({ data: ART.cover, x: 7.7, y: 1.5, w: 5.0, h: 5.0 * 930 / 1350, altText: "Line drawing of a Korean and a US building next to a rising chart",
     objectName: "cover illustration" });
-  s.addNotes(`(~30 s) Hello everyone, we are Team 6, the Python Panthers. Our project asks a simple question that any investor, or anyone with savings, might ask: if I had put $1,000 into Korean and US tech stocks in November 2021, right after the COVID crash, what would it be worth today, and how bumpy was the ride? All numbers in this talk are in US dollars and come from real daily prices from Yahoo Finance.`);
+  s.addNotes(`(~30 s) Hello everyone. I'm Qodiriy, presenting for Team 6, the Python Panthers, together with Diyorbek and Saidakhror. Our project asks a simple question that any investor, or anyone with savings, might ask: if I had put $1,000 into Korean and US stocks in November 2021, what would it be worth today, and how bumpy was the ride? All numbers in this video are in US dollars and come from real daily prices from Yahoo Finance.`);
 
   // =========================================================================
   // 2. Hook
@@ -237,9 +237,9 @@ const HATCH_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="
     { text: "Our answer in one line: ", options: { bold: true } },
     { text: `a 9-stock mix turned $1,000 into ${usd(K.eq.k1000)}, about twice what the US market gave (${usd(K.spx.k1000)}).`, options: { bold: true, color: C.accent1 } },
   ], { x: 7.1, y: 1.45, w: 5.5, h: 4.8, fontSize: 16, color: C.text1, margin: 0, valign: "top", isTextBox: true, objectName: "hook text" });
-  s.addNotes(`(~45 s) Here is our setting. We play junior analysts. A client asks: how would a mix of Korean and US stocks have done over five years, and how risky was it?
+  s.addNotes(`(~45 s) Here is our setting. We play junior analysts at an investment advisory firm. A client asks: how would a mix of Korean and US stocks have done over five years, and how risky was it?
 
-We give the short answer right away, so you know where we are going: a portfolio of nine stocks turned $1,000 into ${usd(K.eq.k1000)}. The same $1,000 in the S&P 500, the main US stock market index, became ${usd(K.spx.k1000)}. So roughly twice as much. The rest of the talk explains where that came from and what the risks were.`);
+We give the short answer right away, so you know where we are going: a portfolio of nine stocks turned $1,000 into ${usd(K.eq.k1000)}. The same $1,000 in the S&P 500, the main US stock market index, became ${usd(K.spx.k1000)}. So roughly twice as much. The rest of this video explains where that came from and what the risks were.`);
 
   // =========================================================================
   // 3. Agenda
@@ -254,7 +254,7 @@ We give the short answer right away, so you know where we are going: a portfolio
     });
   s.addShape(pres.shapes.OVAL, { x: 11.05, y: 4.45, w: 0.95, h: 0.95, fill: { color: C.accent1 }, line: { type: "none" }, objectName: "agenda accent" });
   s.addImage({ data: ICONS.chart, x: 9.3, y: 2.4, w: 2.6, h: 2.6, altText: "Line chart icon", objectName: "agenda icon" });
-  s.addNotes(`(~15 s) Our talk has four parts: the question and our data, how the stocks did, how risky it was, and finally our dashboard and our advice to the client.`);
+  s.addNotes(`(~15 s) Our presentation has four parts: the question and our data, how the stocks did, how risky it was, and finally our dashboard and our advice to the client.`);
 
   // =========================================================================
   // 01 Question and data
@@ -528,15 +528,15 @@ One detail we are proud of: we measure Korean stocks against KOSPI, not the S&P 
   // 18. Dashboard
   s = content("04  Our dashboard and advice", "The client can test any mix in our dashboard");
   const dW = 8.2, dH = dW * 1350 / 2160;
-  s.addImage({ path: path.join(FIG, "16_dashboard_overview.png"), x: 0.6, y: 1.7, w: dW, h: dH,
+  s.addImage({ path: path.join(__dirname, "dashboard_demo.png"), x: 0.6, y: 1.7, w: dW, h: dH,
     altText: "Screenshot of the Panthers Portfolio Dashboard", objectName: "dashboard screenshot" });
   s.addShape(pres.shapes.RECTANGLE, { x: 0.6, y: 1.7, w: dW, h: dH, fill: { type: "none" }, line: { color: LINE, width: 1 },
     objectName: "screenshot frame" });
-  hatchHeader(s, 9.2, 1.7, 3.5, "Live demo", "demo");
+  hatchHeader(s, 9.2, 1.7, 3.5, "Live demo in the browser", "demo");
   box(s, 9.2, 2.12, 3.5, 4.0, "demo box");
-  ["Pick “Korea only”: every number updates", "Choose the “Calm” weighting", "Open the Stocks board: one card per company",
-    "Switch $ to ₩: the won investor's view", "Beta tab: the regression explained"].forEach((t, i) => {
-    const y = 2.3 + i * 0.75;
+  ["Portfolio: pick “Korea only”", "Strategy: choose “Calm”", "Stocks view: one card per company",
+    "Display: switch $ to ₩", "Live Market: today's moves", "Beta view: the regression line"].forEach((t, i) => {
+    const y = 2.25 + i * 0.63;
     s.addText(String(i + 1).padStart(2, "0"), { x: 9.35, y, w: 0.55, h: 0.55, fontSize: 18, bold: true, color: C.accent1, margin: 0,
       valign: "middle", isTextBox: true, objectName: `step ${i + 1} number` });
     s.addText(t, { x: 9.9, y, w: 2.7, h: 0.6, fontSize: 13, color: C.text1, margin: 0, valign: "middle", isTextBox: true,
@@ -545,15 +545,19 @@ One detail we are proud of: we measure Korean stocks against KOSPI, not the S&P 
   s.addText("panthers-portfolio-dashboard.streamlit.app", { x: 9.2, y: 6.3, w: 3.6, h: 0.35, fontSize: 12, bold: true,
     color: C.text1, margin: 0, isTextBox: true, hyperlink: { url: "https://panthers-portfolio-dashboard.streamlit.app/" },
     objectName: "dashboard link" });
-  s.addNotes(`(~2 min, live demo) Open the link a minute early: the free hosting sleeps after 12 hours without visitors.
+  s.addNotes(`(~2 min, live demo) BEFORE RECORDING: open the link in a browser tab and wait for it to load; the free hosting sleeps after 12 hours without visitors.
 
-This is our dashboard, built with Streamlit. The client doesn't have to trust our nine stocks: they can pick their own.
-1. Quick pick "Korea only": the cards and charts update. Korea alone was much bumpier.
-2. Back to all nine, choose the "Calm" weighting, which puts more money in calmer stocks. Risk goes down, return goes down a little.
-3. Open the Stocks tab: every company is a card with its best year, worst year and biggest fall.
-4. Switch the currency to won: the same stocks from a Korean investor's view.
-5. Open the Beta tab to show the regression line.
-If the demo fails, this screenshot shows the main page.`);
+Say: "Now let me show you our dashboard live." Switch to the browser tab.
+
+This is our dashboard. We built it with Streamlit, and it runs on the same Python code as our report, so the numbers always match. On the overview, $10,000 became about $32,300, and every card compares the portfolio with the S&P 500. The client doesn't have to trust our nine stocks:
+1. Side menu, Portfolio: pick "Korea only". Every number updates, and Korea alone was much bumpier.
+2. Pick "All 9 stocks" again. Strategy: choose "Calm", which puts more money in calmer stocks. Risk goes down, growth goes down a little. Then set it back to "Equal".
+3. Click the Stocks view: every company is a card with its best year, worst year and biggest fall.
+4. Display: switch the currency to won, the same stocks from a Korean investor's view. Switch back to dollars.
+5. Click Live Market at the top right: today's moves for all our stocks.
+6. Click the Beta view: the regression line behind our beta numbers.
+
+Switch back to the slides: "Now, what would we tell the client?"`);
 
   // 19. Recommendations
   s = content("04  Our dashboard and advice", "Our advice to the client, in four points");
@@ -596,7 +600,7 @@ Four: know which stocks magnify the market, like Nvidia. And of course, past res
       s.addText([{ text: a, options: { bold: true, fontSize: 20, breakLine: true } }, { text: b, options: { fontSize: 15, color: C.text2 } }],
         { x: 1.8, y, w: 7.0, h: 1.0, color: C.text1, margin: 0, valign: "top", isTextBox: true, objectName: `answer ${i + 1} text` });
     });
-  s.addText("Thank you. Questions?", { x: 0.9, y: 5.75, w: 6, h: 0.6, fontSize: 24, bold: true, color: C.text1, margin: 0, isTextBox: true,
+  s.addText("Thank you for watching", { x: 0.9, y: 5.75, w: 6, h: 0.6, fontSize: 24, bold: true, color: C.text1, margin: 0, isTextBox: true,
     objectName: "questions" });
   s.addText([
     { text: "Dashboard: panthers-portfolio-dashboard.streamlit.app", options: { breakLine: true, hyperlink: { url: "https://panthers-portfolio-dashboard.streamlit.app/" } } },
@@ -606,7 +610,7 @@ Four: know which stocks magnify the market, like Nvidia. And of course, past res
     objectName: "closing illustration" });
   s.addNotes(`(~45 s) So, our answer to the client. One: $1,000 in a mix of nine Korean and US stocks became ${usd(K.eq.k1000)}, about twice the S&P 500. Two: US tech beat Korean tech, but the real stars were single chip stocks, which is risky to bet on. Three: the price was a ${pct(-K.eq.mdd)} fall at the worst point and shocks like July 2026, and mixing two markets that rarely fall together made it smoother.
 
-Our limits: this is a US-dollar view, we picked famous stocks with hindsight, five years is one cycle, and we ignored fees and taxes. Thank you, we are happy to take questions.`);
+Our limits: this is a US-dollar view, we picked famous stocks with hindsight, five years is one cycle, and we ignored fees and taxes. Thank you for watching.`);
 
   await pres.writeFile({ fileName: OUT });
   const { applyTheme } = require(path.join(__dirname, "apply_theme.js"));
