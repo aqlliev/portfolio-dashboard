@@ -19,8 +19,8 @@ import analysis as A
 ROOT = Path(__file__).parent
 FIG = ROOT / "report" / "figures"
 TEAM = "Qodiriy Aqlliev, Diyorbek Davlatov, Saidakhror Saidkamolov"
-TITLE = "Korea vs US tech since COVID: what would a 5-year portfolio have done?"
-COURSE = "Programming for Business Analytics (400244-001), instructor Otabek Juraev"
+TITLE = "Korea vs US Tech: What $1,000 Became (Nov 2021 to Nov 2026)"
+COURSE = "Programming for Data Analysis (400244-001), instructor Otabek Juraev"
 
 
 # ---------------------------------------------------------------------------
@@ -113,7 +113,7 @@ SOURCES = [
 
 report = [
     ("title", TITLE),
-    ("p", f"Team 6 (Python Panthers) — Authors: {TEAM}. {COURSE}."),
+    ("p", f"Team 6 (Python Panthers). Authors: {TEAM}. {COURSE}."),
     ("p", f"Data: Yahoo Finance daily prices, {F['start']} to {F['end']} ({F['days']:,} trading days). All money amounts are in "
           "US dollars. Live web app: panthers-portfolio-dashboard.streamlit.app · Repo: github.com/aqlliev/portfolio-dashboard. "
           "This is a student project analysing past data, not investment advice."),
@@ -124,7 +124,7 @@ report = [
 
     ("h", "1. The question and our short answer"),
     ("p", "In this project we act as junior analysts at an investment advisory firm. A client asks us: if I had invested in a mix "
-          "of Korean and US stocks five years ago, right after the COVID crash, how would it have gone, and how risky was it? "
+          "of Korean and US stocks five years ago, in November 2021, how would it have gone, and how risky was it? "
           "We picked nine well-known companies: three Korean tech firms (Samsung Electronics, SK Hynix, Naver), three US tech "
           "firms (Apple, Nvidia, Microsoft), and three others for variety (KB Financial, JPMorgan Chase, Exxon Mobil). We compare "
           "them with two market indices, which are like the average of a whole stock market: the S&P 500 for the US and KOSPI "
@@ -230,19 +230,16 @@ report = [
 
     ("h", "9. Our interactive web dashboard"),
     ("p", "We built and deployed a live Streamlit web app (panthers-portfolio-dashboard.streamlit.app) backed by the exact same "
-          "analysis.py engine and covered by automated pytest unit tests (tests/test_analysis.py). Clients can expand any of the "
-          "four collapsible sidebar panels (Portfolio, Compare & period, Strategy, Display) or hide the sidebar completely for "
-          "full-screen charts. They can choose stocks or quick presets, switch between S&P 500 and KOSPI benchmarks, test 1Y–5Y "
-          "or custom date ranges, pick Equal, 'Calm' (inverse-volatility), or custom slider weights, and toggle $ USD, ₩ KRW, or "
-          "Local currency alongside Global (green-up) or Korean (red-up) colour conventions."),
-    ("p", "A top view switcher moves across six lazy-rendered workspaces — Overview, Stocks, Risk, Diversify, Beta, and Data — "
-          "covering 3×2 KPI cards, plain-English insights, stock kanban cards, a sortable full scorecard (including textbook "
-          "Sortino downside deviation, Calmar, and 1-day VaR 95%), Carino compounded return attribution, correlation heatmaps, "
-          "home-index beta regressions with symmetric timezone warnings, a clean card-based glossary, and CSV export. A top-right "
-          "Live Market button also opens a dark bento-grid Market Heatmap fetching real-time 1-day stock and index moves from "
-          f"Yahoo Finance (with automatic CSV fallback). Under default settings, $10,000 grows to {money(10 * eq['$1,000 becomes'])}, "
-          "matching this report to the dollar."),
-    ("img", "16_dashboard_overview.png", "The live Panthers Portfolio Dashboard: collapsible sidebar, top view navigation, Live Market heatmap button, KPI cards, and insights."),
+          "analysis.py engine and covered by automated pytest unit tests (tests/test_analysis.py). It is designed for a first-time "
+          "visitor: the first page shows the client's question, our answer for the current settings, and how to use the app in four "
+          "steps. In the side menu, clients pick stocks (or tap Korea only / USA only), choose how to split the money (Equal, 'Calm' "
+          "inverse-volatility, or custom sliders), switch between S&P 500 and KOSPI, test 1Y to 5Y or custom dates, and show "
+          "results in $ USD, ₩ KRW or local currency."),
+    ("p", "Six tabs are named as the questions a client asks: The answer, Which stocks won?, How bumpy was it?, Why mix markets?, "
+          "How market-sensitive? and Data & glossary. Every chart has a one-line takeaway. Advanced measures (Sortino, Calmar, "
+          "1-day VaR 95%) stay behind a toggle, and every card and column explains itself on hover. The Data tab offers CSV "
+          f"download. Under default settings, $1,000 grows to {money(eq['$1,000 becomes'])}, matching this report to the dollar."),
+    ("img", "16_dashboard_overview.png", "The live dashboard's first page: the client's question, our answer, how to use it, and the six question tabs."),
 
     ("h", "10. What we would tell the client"),
     ("bullets", [f"{t}: {d}" for t, d in recs]),
@@ -339,7 +336,7 @@ def report_pdf(blocks, path):
 
     def img_size(name):
         """Width on the page (mm) and the matching height, from the picture's own aspect ratio."""
-        w = 102 if "heatmap" in name else (132 if "dashboard" in name else 132)
+        w = 96 if "heatmap" in name else (132 if "dashboard" in name else 120)
         with Image.open(FIG / name) as im:
             return w, w * im.height / im.width
 

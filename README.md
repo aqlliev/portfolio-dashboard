@@ -1,9 +1,9 @@
-# Korea vs US tech since COVID: what would a 5-year portfolio have done?
+# Korea vs US Tech: What $1,000 Became (Nov 2021 to Nov 2026)
 
 **Live dashboard:** https://panthers-portfolio-dashboard.streamlit.app/
 
 **Team 6, Python Panthers**: Qodiriy Aqlliev, Diyorbek Davlatov, Saidakhror Saidkamolov
-Programming for Business Analytics (400244-001). Project: *Build and Track a Portfolio: Stock Market Dashboard*.
+Programming for Data Analysis (400244-001). Project: *Build and Track a Portfolio: Stock Market Dashboard*.
 
 We compare Korean tech (Samsung Electronics, SK Hynix, Naver) with US tech (Apple, Nvidia, Microsoft). KB Financial, JPMorgan Chase and Exxon Mobil add sector diversification. That's 9 stocks, 3 sectors and 2 markets, measured against the S&P 500 and KOSPI using 5 years of daily data from Yahoo Finance.
 
@@ -30,10 +30,9 @@ jupyter nbconvert --to notebook --execute --inplace notebook/analysis.ipynb
 # 4. rebuild the report (after running the notebook, which saves the charts)
 python build_docs.py
 
-# 5. rebuild the slide deck (needs Node.js with pptxgenjs, react, react-dom, react-icons, sharp)
-python slides/export_slide_data.py
-node slides/build_slides.js
-python slides/pattern_fills.py      # hatched / dotted bars
+# 5. rebuild the slide deck (needs Node.js with pptxgenjs and sharp)
+python slides/export_slide_data.py   # writes slides/slide_data.json from the data
+cd slides && npm install pptxgenjs sharp && node build_slides.js
 ```
 
 **Data.** `data/prices.csv` is already included, so everything works offline. To download fresh prices, set `REFRESH = True` in the notebook, or run `python -c "import analysis; analysis.download()"`. If the download fails, the code falls back to the CSV automatically.
@@ -56,10 +55,10 @@ python slides/pattern_fills.py      # hatched / dotted bars
 | `data/prices.csv` | Cached daily adjusted close prices (232 KB) |
 | `data/fx_usdkrw.csv` | Daily USD/KRW rate (Yahoo `KRW=X`), used by the dashboard's currency switch |
 | `report/` | `report.pdf` (6 pages), `report.md`, `figures/` (charts saved by the notebook + a dashboard screenshot) |
-| `slides/` | `slides.pptx` (12 slides, presenter script in the speaker notes), `slides.pdf`, and the scripts that build them: `export_slide_data.py` (numbers), `build_slides.js` (deck) and `pattern_fills.py` (bar patterns) |
+| `slides/` | `slides.pptx` (13 slides + 3 backup, presenter script in the speaker notes), `slides.pdf`, and the scripts that build them: `export_slide_data.py` (numbers), `build_slides.js` (deck) and the hand-drawn figures (`fig_*.png`, `qr.png`) |
 | `assets/fonts/` | Inter font used by the PDF report (SIL Open Font License) |
-| `ai_log.md` | AI-use log **template**, to be filled in by the team |
-| `contribution_sheet.md` | Contribution sheet, **unsigned** |
+| `ai_log.md` / `ai_log.pdf` | AI-use log: 10 key prompts, what we kept or changed, and the AI errors we caught |
+| `contribution_sheet.md` / `contribution_sheet.pdf` | Who did what, signed by all three members |
 | `tests/test_analysis.py` | Unit tests for `analysis.py` (drawdown, Sortino downside deviation, Carino attribution, FX conversion, beta, cleaning, live quotes) and `app/ui.py` |
 | `requirements.txt` / `requirements-dev.txt` | Libraries for the app / extra libraries for the notebook and the PDF builder |
 

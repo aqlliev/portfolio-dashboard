@@ -1,6 +1,6 @@
-# Korea vs US tech since COVID: what would a 5-year portfolio have done?
+# Korea vs US Tech: What $1,000 Became (Nov 2021 to Nov 2026)
 
-Team 6 (Python Panthers) — Authors: Qodiriy Aqlliev, Diyorbek Davlatov, Saidakhror Saidkamolov. Programming for Business Analytics (400244-001), instructor Otabek Juraev.
+Team 6 (Python Panthers). Authors: Qodiriy Aqlliev, Diyorbek Davlatov, Saidakhror Saidkamolov. Programming for Data Analysis (400244-001), instructor Otabek Juraev.
 
 Data: Yahoo Finance daily prices, 2021-11-29 to 2026-11-25 (1,294 trading days). All money amounts are in US dollars. Live web app: panthers-portfolio-dashboard.streamlit.app · Repo: github.com/aqlliev/portfolio-dashboard. This is a student project analysing past data, not investment advice.
 
@@ -12,7 +12,7 @@ Data: Yahoo Finance daily prices, 2021-11-29 to 2026-11-25 (1,294 trading days).
 
 ## 1. The question and our short answer
 
-In this project we act as junior analysts at an investment advisory firm. A client asks us: if I had invested in a mix of Korean and US stocks five years ago, right after the COVID crash, how would it have gone, and how risky was it? We picked nine well-known companies: three Korean tech firms (Samsung Electronics, SK Hynix, Naver), three US tech firms (Apple, Nvidia, Microsoft), and three others for variety (KB Financial, JPMorgan Chase, Exxon Mobil). We compare them with two market indices, which are like the average of a whole stock market: the S&P 500 for the US and KOSPI for Korea. Our short answer:
+In this project we act as junior analysts at an investment advisory firm. A client asks us: if I had invested in a mix of Korean and US stocks five years ago, in November 2021, how would it have gone, and how risky was it? We picked nine well-known companies: three Korean tech firms (Samsung Electronics, SK Hynix, Naver), three US tech firms (Apple, Nvidia, Microsoft), and three others for variety (KB Financial, JPMorgan Chase, Exxon Mobil). We compare them with two market indices, which are like the average of a whole stock market: the S&P 500 for the US and KOSPI for Korea. Our short answer:
 
 - A portfolio with $1,000 split equally across the nine stocks grew to $3,229, about twice the S&P 500 ($1,563). That is 25.6% growth per year, against 9.1%.
 - US tech came out ahead: $1,000 split across the three US tech stocks became $2,964; across the three Korean tech stocks, $2,356.
@@ -131,13 +131,13 @@ We matched the spikes to well-known events and checked each date in our own data
 
 ## 9. Our interactive web dashboard
 
-We built and deployed a live Streamlit web app (panthers-portfolio-dashboard.streamlit.app) backed by the exact same analysis.py engine and covered by automated pytest unit tests (tests/test_analysis.py). Clients can expand any of the four collapsible sidebar panels (Portfolio, Compare & period, Strategy, Display) or hide the sidebar completely for full-screen charts. They can choose stocks or quick presets, switch between S&P 500 and KOSPI benchmarks, test 1Y–5Y or custom date ranges, pick Equal, 'Calm' (inverse-volatility), or custom slider weights, and toggle $ USD, ₩ KRW, or Local currency alongside Global (green-up) or Korean (red-up) colour conventions.
+We built and deployed a live Streamlit web app (panthers-portfolio-dashboard.streamlit.app) backed by the exact same analysis.py engine and covered by automated pytest unit tests (tests/test_analysis.py). It is designed for a first-time visitor: the first page shows the client's question, our answer for the current settings, and how to use the app in four steps. In the side menu, clients pick stocks (or tap Korea only / USA only), choose how to split the money (Equal, 'Calm' inverse-volatility, or custom sliders), switch between S&P 500 and KOSPI, test 1Y to 5Y or custom dates, and show results in $ USD, ₩ KRW or local currency.
 
-A top view switcher moves across six lazy-rendered workspaces — Overview, Stocks, Risk, Diversify, Beta, and Data — covering 3×2 KPI cards, plain-English insights, stock kanban cards, a sortable full scorecard (including textbook Sortino downside deviation, Calmar, and 1-day VaR 95%), Carino compounded return attribution, correlation heatmaps, home-index beta regressions with symmetric timezone warnings, a clean card-based glossary, and CSV export. A top-right Live Market button also opens a dark bento-grid Market Heatmap fetching real-time 1-day stock and index moves from Yahoo Finance (with automatic CSV fallback). Under default settings, $10,000 grows to $32,285, matching this report to the dollar.
+Six tabs are named as the questions a client asks: The answer, Which stocks won?, How bumpy was it?, Why mix markets?, How market-sensitive? and Data & glossary. Every chart has a one-line takeaway. Advanced measures (Sortino, Calmar, 1-day VaR 95%) stay behind a toggle, and every card and column explains itself on hover. The Data tab offers CSV download. Under default settings, $1,000 grows to $3,229, matching this report to the dollar.
 
-![The live Panthers Portfolio Dashboard: collapsible sidebar, top view navigation, Live Market heatmap button, KPI cards, and insights.](figures/16_dashboard_overview.png)
+![The live dashboard's first page: the client's question, our answer, how to use it, and the six question tabs.](figures/16_dashboard_overview.png)
 
-*The live Panthers Portfolio Dashboard: collapsible sidebar, top view navigation, Live Market heatmap button, KPI cards, and insights.*
+*The live dashboard's first page: the client's question, our answer, how to use it, and the six question tabs.*
 
 
 ## 10. What we would tell the client

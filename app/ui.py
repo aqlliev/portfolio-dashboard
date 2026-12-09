@@ -36,9 +36,15 @@ CONVENTIONS = {
     "Korean (red = up)":   {"up": "#dc3c3d", "up_text": "#c42b2c", "down": "#1f6fd1", "down_text": "#1757ac"},
 }
 
+import base64 as _b64
+from pathlib import Path as _Path
+_LOGO = _Path(__file__).resolve().parent / "assets" / "panthers_logo.png"
+LOGO_URI = ("data:image/png;base64," + _b64.b64encode(_LOGO.read_bytes()).decode()) if _LOGO.exists() else ""
+ICON_PATH = str(_Path(__file__).resolve().parent / "assets" / "panthers_icon.png")
+
 CURRENCY = {   # symbol, amount invested in the "money" KPI, label
-    "USD": ("$", 10_000, "US dollar ($)"),
-    "KRW": ("₩", 10_000_000, "Korean won (₩)"),
+    "USD": ("$", 1_000, "US dollar ($)"),
+    "KRW": ("₩", 1_000_000, "Korean won (₩)"),
     "Local": ("", 100, "Local currency (no FX)"),
 }
 
@@ -63,6 +69,8 @@ def article_for_pct(fraction, digits=1):
 def money(x, sym, compact=True):
     """₩33,460,000 -> ₩33.5M. Compact keeps KPI cards from being cut off."""
     if not compact:
+        return f"{sym}{x:,.0f}"
+    if abs(x) < 1e4:                                   # $3,229 reads better than $3.23K
         return f"{sym}{x:,.0f}"
     for div, suf in ((1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "K")):
         if abs(x) >= div:
@@ -151,6 +159,15 @@ header[data-testid="stHeader"] { background: transparent !important; height: 2.8
 .pill .ms { font-size: 1.0em; }
 
 /* Insights card */
+.welcome { display: grid; grid-template-columns: 1.1fr 1fr 1.2fr; gap: 12px; margin: 4px 0 16px 0; }
+.welcome .w { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 13px 16px; }
+.welcome .w.ans { border-color: #257de055; background: #257de00a; }
+.welcome .k { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink2); margin-bottom: 6px; }
+.welcome .q { font-size: .95rem; color: var(--ink); line-height: 1.45; }
+.welcome .big { font-size: 1.45rem; font-weight: 800; color: var(--ink); line-height: 1.2; }
+.welcome .sm { font-size: .84rem; color: var(--ink2); margin-top: 4px; line-height: 1.4; }
+.welcome ol { margin: 0; padding-left: 18px; color: var(--ink); font-size: .88rem; line-height: 1.6; }
+@media (max-width: 900px) { .welcome { grid-template-columns: 1fr; } }
 .insights { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; margin: 10px 0 18px 0; }
 .insights h4 { margin: 0 0 8px 0; color: var(--ink); font-size: .98rem; font-weight: 700; }
 .insights ul { margin: 0; padding-left: 0; list-style: none; }
@@ -287,11 +304,15 @@ div[data-testid="stPopoverBody"] button[kind="secondary"] {
 .mh-chg { font-size: .74rem; font-weight: 700; margin-top: 2px; white-space: nowrap; }
 .mh-tile.lg .mh-chg, .mh-tile.hero .mh-chg { font-size: .88rem; margin-top: 4px; }
 .mh-foot { margin: 10px 2px 0 2px; font-size: .7rem; color: #94a3b8; display: flex; justify-content: space-between; }
-.ws { display: flex; align-items: center; gap: 10px; padding: 8px; border: 1px solid var(--line); border-radius: 12px;
+.ws { display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 12px;
       margin-bottom: 12px; }
 .ws-logo { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
            background: #18181b; color: #fff; flex: none; }
 .ws-logo .ms { font-size: 1.35rem; }
+.ws-logo.img { width: 44px; background: transparent; border-radius: 0; }
+.ws-logo.img img { width: 44px; height: auto; display: block; }
+.user .ph.img { background: transparent; }
+.user .ph.img img { width: 34px; height: auto; display: block; }
 .ws-name { font-weight: 700; font-size: .92rem; color: var(--ink); line-height: 1.2; }
 .ws-tag { font-size: .66rem; font-weight: 700; background: #18181b; color: #fff; border-radius: 5px; padding: 1px 5px; margin-left: 4px; }
 .ws-mail { font-size: .74rem; color: var(--muted); }
@@ -346,15 +367,15 @@ def pill(text, tone="grey", icon_name=None):
 
 def sidebar_brand(period_sub="5-year backtest"):
     return (
-        '<div class="ws"><div class="ws-logo"><span class="ms">monitoring</span></div>'
+        f'<div class="ws"><div class="ws-logo img"><img src="{LOGO_URI}" alt="Python Panthers logo"></div>'
         '<div><div class="ws-name">Panthers Portfolio<span class="ws-tag">v2</span></div>'
         f'<div class="ws-mail">Korea vs US · {period_sub}</div></div></div>'
     )
 
 
 SIDEBAR_USER = (
-    '<div class="user"><div class="ph">P6</div><div><div class="n">Team 6 · Python Panthers</div>'
-    '<div class="e">Programming for Business Analytics</div></div></div>'
+    f'<div class="user"><div class="ph img"><img src="{LOGO_URI}" alt=""></div><div><div class="n">Team 6 · Python Panthers</div>'
+    '<div class="e">Programming for Data Analysis</div></div></div>'
 )
 
 
@@ -377,6 +398,15 @@ def hero(title, subtitle, chips):
     chip_html = "".join(f'<span class="chip">{c}</span>' for c in chips)
     return (f'<div class="page-title">{title}</div><div class="page-sub">{subtitle}</div>'
             f'<div class="chips">{chip_html}</div>')
+
+
+def welcome(question, answer_big, answer_sub, steps):
+    """First-visit strip: the client's question, our answer, and how to use the app."""
+    st_html = "".join(f"<li>{x}</li>" for x in steps)
+    return (f'<div class="welcome"><div class="w"><div class="k">The client asks</div><div class="q">{question}</div></div>'
+            f'<div class="w ans"><div class="k">Our answer (current settings)</div><div class="big">{answer_big}</div>'
+            f'<div class="sm">{answer_sub}</div></div>'
+            f'<div class="w"><div class="k">How to use this dashboard</div><ol>{st_html}</ol></div></div>')
 
 
 def banner(icon_name, html, link_text=None, href=None):

@@ -1,6 +1,6 @@
 """
 Panthers Portfolio Dashboard (Team 6, Python Panthers)
-"Korea vs US tech since COVID: what would a 5-year portfolio have done?"
+"Korea vs US tech, Nov 2021 to Nov 2026: what would a 5-year portfolio have done?"
 
 Run from the project folder:   streamlit run app/streamlit_app.py
 All maths comes from analysis.py, so the app and the notebook always agree.
@@ -22,7 +22,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))       # so we can impor
 import analysis as A
 import ui
 
-st.set_page_config(page_title="Panthers Portfolio Dashboard", page_icon="📈",
+st.set_page_config(page_title="Panthers Portfolio Dashboard",
+                   page_icon=ui.ICON_PATH if os.path.exists(ui.ICON_PATH) else "📈",
                    layout="wide", initial_sidebar_state=290)
 st.markdown(ui.CSS, unsafe_allow_html=True)
 
@@ -70,13 +71,13 @@ PERIOD_SUB = {
     "5Y": "5-year backtest",
     "Custom": "Custom backtest",
 }
-TAB_LABELS = {
-    "Overview": ":material/space_dashboard: Overview",
-    "Stocks": ":material/view_kanban: Stocks",
-    "Risk": ":material/shield: Risk",
-    "Diversify": ":material/hub: Diversify",
-    "Beta": ":material/speed: Beta",
-    "Data": ":material/table_view: Data",
+TAB_LABELS = {   # keys stay short (used in code); labels are the plain questions a first-time visitor has
+    "Overview": ":material/space_dashboard: The answer",
+    "Stocks": ":material/view_kanban: Which stocks won?",
+    "Risk": ":material/shield: How bumpy was it?",
+    "Diversify": ":material/hub: Why mix markets?",
+    "Beta": ":material/speed: How market-sensitive?",
+    "Data": ":material/table_view: Data & glossary",
 }
 
 
@@ -129,14 +130,14 @@ def apply_preset():
 
 
 # ---------------------------------------------------------------------------
-# Sidebar: sleek collapsible sections (collapsed by default — click title to expand)
+# Sidebar: the two sections a first-time visitor needs start open; the rest are one click away
 # ---------------------------------------------------------------------------
 with st.sidebar:
     brand_slot = st.empty()
     summary_slot = st.empty()
 
     # --- Section 1: Portfolio
-    with st.expander(":material/pie_chart: Portfolio", expanded=False):
+    with st.expander(":material/pie_chart: 1. Pick your stocks", expanded=True):
         st.pills("Quick pick", list(PRESETS), key="preset", default="All 9 stocks",
                  selection_mode="single", on_change=apply_preset,
                  help="Fills the stock list in one tap. You can still edit it below.")
@@ -147,7 +148,7 @@ with st.sidebar:
                                help="Pick at least 2 stocks. 🇰🇷 = Korea (.KS), 🇺🇸 = United States.")
 
     # --- Section 2: Compare & period
-    with st.expander(":material/calendar_month: Compare & period", expanded=False):
+    with st.expander(":material/calendar_month: Compare with & time period", expanded=False):
         bench = st.segmented_control("Benchmark", list(A.BENCHMARKS), key="bench", default="^GSPC",
                                      format_func=lambda t: {"^GSPC": "🇺🇸 S&P 500", "^KS11": "🇰🇷 KOSPI"}[t],
                                      help="The market index the portfolio is compared with.") or "^GSPC"
@@ -163,7 +164,7 @@ with st.sidebar:
             dates = (start, last)
 
     # --- Section 3: Strategy
-    with st.expander(":material/balance: Strategy", expanded=False):
+    with st.expander(":material/balance: 2. Split the money", expanded=True):
         rule = st.segmented_control(
             "Weighting rule", ["Equal weight", "Inverse volatility", "Custom (sliders)"], key="rule",
             default="Equal weight",
@@ -191,6 +192,8 @@ with st.sidebar:
             format_func=lambda c: {"Global (green = up)": "🟢 Global", "Korean (red = up)": "🔴 Korean"}[c],
             help="Global markets show gains in green. Korean markets show gains in red and losses in blue.") \
             or list(ui.CONVENTIONS)[0]
+        advanced = st.toggle("Show advanced measures", value=False, key="advanced",
+                             help="Adds Sortino, Calmar and 1-day VaR to the scorecard and the risk page.")
         fair_beta = st.toggle("Fair beta (home index)", value=True, key="fair_beta",
                               help="On: Korean stocks vs KOSPI, US stocks vs S&P 500. The two markets trade at "
                                    "different hours, so this is the fair comparison. Off: every stock vs the "
@@ -232,7 +235,7 @@ with st.sidebar:
 # Guard rails for edge cases (the app should never crash)
 # ---------------------------------------------------------------------------
 if len(picks) < 2:
-    st.markdown(ui.hero("Panthers Portfolio Dashboard", "Korea vs US tech since COVID", []), unsafe_allow_html=True)
+    st.markdown(ui.hero("Panthers Portfolio Dashboard", "Korea vs US tech, Nov 2021 to Nov 2026", []), unsafe_allow_html=True)
     st.warning("Please pick at least **2 stocks** in the sidebar to build a portfolio.")
     st.stop()
 
@@ -383,8 +386,8 @@ with tb_right:
 hero_title = PERIOD_HERO.get(period, f"Your portfolio, {start_d:%b %Y} to {end_d:%b %Y}")
 st.markdown(ui.hero(
     hero_title,
-    "Korea vs US tech since COVID: how would this mix of stocks have performed? "
-    "Change stocks, weights, dates and currency in the side menu; every number updates.",
+    "Korean vs US stocks, real daily prices. Change stocks, weights, dates and currency in the side menu; "
+    "every number updates.",
     [f"{ui.icon('calendar_month')} {start_d:%d %b %Y} → {end_d:%d %b %Y}",
      f"{ui.icon('pie_chart')} {len(picks)} stocks · {rule}",
      f"{ui.icon('payments')} {cur_label}",
@@ -401,7 +404,16 @@ with st.container(key="nav_wrap"):
 # View 1: Overview (lazy-rendered)
 # ---------------------------------------------------------------------------
 if active_tab == "Overview":
-    st.markdown(ui.banner("auto_awesome", headline, "Key insights", "#key-insights"), unsafe_allow_html=True)
+    st.markdown(ui.welcome(
+        f"“If I had put {ui.money(invested, sym)} into a mix of Korean and US stocks in {start_d:%B %Y}, "
+        "what would I have today, and how bumpy was the ride?”",
+        f"{ui.money(invested, sym)} → {ui.money(end_value, sym)}",
+        f"The {bench_name} turned the same {ui.money(invested, sym)} into {ui.money(bench_value, sym)}. "
+        f"Worst fall along the way: {abs(kp['Max drawdown']):.0%}.",
+        ["Pick stocks in the side menu, or tap <b>Korea only</b> / <b>USA only</b>.",
+         "Choose how to split the money: <b>Equal</b>, <b>Calm</b> (more in steadier stocks) or <b>Custom</b>.",
+         "Use the tabs above each question: which stocks won, how bumpy it was, why mixing helps.",
+         "Hover any card or chart for exact numbers."]), unsafe_allow_html=True)
 
     money_diff = end_value - bench_value
     cards = [
@@ -415,14 +427,14 @@ if active_tab == "Overview":
         ui.kpi_card("Annual return (CAGR)", ui.pct(kp["Annual return"]),
                     vs((kp["Annual return"] - kb["Annual return"]) * 100), accent=ui.BLUE, icon_name="show_chart",
                     tooltip="Average yearly growth rate, compounded"),
-        ui.kpi_card("Volatility", ui.pct(kp["Volatility"]),
+        ui.kpi_card("Yearly swing (volatility)", ui.pct(kp["Volatility"]),
                     vs((kp["Volatility"] - kb["Volatility"]) * 100, good_if_higher=False),
                     accent=ui.AMBER, icon_name="waves", tooltip="How much the value swings in a year. Lower = calmer"),
         ui.kpi_card("Sharpe ratio", f"{kp['Sharpe']:.2f}", vs(kp["Sharpe"] - kb["Sharpe"], fmt="{:+.2f}"),
-                    accent=ui.KOREA, icon_name="balance", tooltip="Return earned per unit of risk. Above 1 is good"),
-        ui.kpi_card("Max drawdown", ui.pct(kp["Max drawdown"]),
+                    accent=ui.KOREA, icon_name="balance", tooltip="Sharpe: extra return above a 3% safe rate, per unit of swing. Above 1 is good"),
+        ui.kpi_card("Worst fall (max drawdown)", ui.pct(kp["Max drawdown"]),
                     vs((kp["Max drawdown"] - kb["Max drawdown"]) * 100), accent=ui.AMBER, icon_name="trending_down",
-                    tooltip="Worst fall from a peak to a low"),
+                    tooltip="Max drawdown: the biggest drop from a high point to the next low")
     ]
     st.markdown(f'<div class="kpi-grid">{"".join(cards)}</div>', unsafe_allow_html=True)
     st.caption(f"{len(r)} trading days. Badges compare the portfolio with the {bench_name}: "
@@ -487,6 +499,15 @@ if active_tab == "Overview":
             show_chart(ui.style(fig, 390, margin=dict(r=80)))
         else:
             show_chart(ui.empty_fig("Pick at least one Korean and one US stock to compare the markets."))
+    big_w = weights.idxmax()
+    slice_txt = (f"about {weights.mean():.0%} of the money in each stock." if weights.max() - weights.min() < 1e-9
+                 else f"biggest slice: {A.name(big_w)} at {weights[big_w]:.0%} of the money.")
+    if kr and us:
+        takeaway(f"{slice_txt} "
+                 f"{'🇰🇷 Korea' if kr_val.iloc[-1] >= us_val.iloc[-1] else '🇺🇸 USA'} came out ahead: "
+                 f"Korea basket {ui.money(kr_val.iloc[-1], sym)}, US basket {ui.money(us_val.iloc[-1], sym)}.")
+    else:
+        takeaway(slice_txt)
     if kr and us and currency != "Local":
         moved = "Korean stocks also gained (or lost) from the won's move against the dollar" if currency == "USD" \
             else "US stocks also gained (or lost) from the dollar's move against the won"
@@ -564,7 +585,8 @@ elif active_tab == "Stocks":
     st.caption("\\* partial year (fewer than 200 trading days in the selected period). "
                f"All figures in {cur_label}. Company descriptions are general background; all numbers are computed from the price data.")
 
-    section("Scorecard", "Every common measure side by side. Click a column header to sort.")
+    section("Scorecard", "Every measure side by side. Click a column header to sort; hover a header for what it means. "
+            "Turn on 'Show advanced measures' in the side menu for Sortino, Calmar and VaR.")
     sc = pd.concat([A.scorecard(pd.DataFrame({"Your portfolio": port, bench_name: bench_r})),
                     card.drop(columns=["name", "market", "sector"])])
     sc.index = ["⭐ Your portfolio", f"📊 {bench_name}"] + [label(t) for t in card.index]
@@ -572,7 +594,9 @@ elif active_tab == "Stocks":
     step = max(1, len(growth_cols) // 60)
     sc["trend"] = [list(growth_cols.iloc[::step, i].round(3)) for i in range(growth_cols.shape[1])]
     sc = sc[["trend"] + [c for c in sc.columns if c != "trend"]]
-    sign_cols = ["total return", "annual return", "sharpe", "sortino", "calmar"]
+    if not advanced:                                   # keep the first view jargon-free
+        sc = sc.drop(columns=["sortino", "calmar", "VaR 95% (1 day)"])
+    sign_cols = [c for c in ["total return", "annual return", "sharpe", "sortino", "calmar"] if c in sc.columns]
 
     def sign_color(v):
         if not isinstance(v, (int, float)) or pd.isna(v):
@@ -581,8 +605,8 @@ elif active_tab == "Stocks":
 
     styled = (sc.style
               .format({c: "{:+.1%}" for c in ["total return", "annual return", "best day", "worst day"]}
-                      | {c: "{:.1%}" for c in ["volatility", "max drawdown", "VaR 95% (1 day)", "positive months"]}
-                      | {c: "{:.2f}" for c in ["sharpe", "sortino", "calmar"]})
+                      | {c: "{:.1%}" for c in ["volatility", "max drawdown", "VaR 95% (1 day)", "positive months"] if c in sc.columns}
+                      | {c: "{:.2f}" for c in ["sharpe", "sortino", "calmar"] if c in sc.columns})
               .map(sign_color, subset=sign_cols)
               .background_gradient(subset=["volatility"], cmap="Oranges", high=0.9)
               .background_gradient(subset=["max drawdown"], cmap="Oranges_r", low=0.9))
@@ -611,6 +635,11 @@ elif active_tab == "Stocks":
     fig.update_traces(hovertemplate="%{y}, %{x}: %{z:+.1f}%<extra></extra>", texttemplate="%{z:+.0f}%")
     fig.update_xaxes(type="category")
     show_chart(ui.style(fig, 80 + 42 * len(show), legend=False))
+    if yr_show.size:
+        cell = yr_show.stack()
+        hi_k, lo_k = cell.idxmax(), cell.idxmin()
+        takeaway(f"best single year: {hi_k[0]} in {hi_k[1]} ({cell.max():+.0%}); worst: {lo_k[0]} in {lo_k[1]} "
+                 f"({cell.min():+.0%}). Even the winners had bad years.")
 
     section("Growth of each stock", f"Value of {ui.money(invested, sym)} in each stock (blue dotted line = your portfolio)")
     ncol = 3
@@ -627,6 +656,9 @@ elif active_tab == "Stocks":
                       rr_, cc_)
     fig.update_annotations(font=dict(size=12, color=ui.INK))
     show_chart(ui.style(fig, 240 * nrow + 40, legend=False, margin=dict(t=36)))
+    n_beat = int((card.loc[show, "total return"] > total_p).sum())
+    takeaway(f"only {n_beat} of {len(show)} stocks beat the portfolio on their own ({total_p:+.0%}); "
+             "the mix rode the winners without needing to pick them.")
 
     section("Who drove the result?", "Compounded return contribution by stock (Carino-linked; sums exactly to total portfolio return)")
     cdf = pd.DataFrame({"stock": [short(t) for t in contrib.index], "contribution": contrib.values * 100})
@@ -663,17 +695,23 @@ elif active_tab == "Stocks":
 # View 3: Risk (lazy-rendered)
 # ---------------------------------------------------------------------------
 elif active_tab == "Risk":
-    section("Downside numbers", "Portfolio vs benchmark on the risk measures clients ask about most")
+    section("How bad did it get?", "Your portfolio vs the benchmark on the risk numbers clients ask about most")
     ds = A.scorecard(pd.DataFrame({"Your portfolio": port, bench_name: bench_r}))
     P, B = ds.loc["Your portfolio"], ds.loc[bench_name]
     st.markdown('<div class="kpi-grid-4">' + "".join([
         ui.kpi_card("Worst single day", ui.pct(P["worst day"]), vs((P["worst day"] - B["worst day"]) * 100),
                     accent=ui.AMBER, icon_name="bolt", tooltip="Largest one-day loss"),
-        ui.kpi_card("VaR 95% (1 day)", ui.pct(P["VaR 95% (1 day)"]),
-                    vs((P["VaR 95% (1 day)"] - B["VaR 95% (1 day)"]) * 100), accent=ui.AMBER, icon_name="warning",
-                    tooltip="On 95% of days the loss was smaller than this"),
-        ui.kpi_card("Sortino ratio", f"{P['sortino']:.2f}", vs(P["sortino"] - B["sortino"], fmt="{:+.2f}"),
-                    accent=ui.BLUE, icon_name="balance", tooltip="Return per unit of downside deviation"),
+        *([ui.kpi_card("VaR 95% (1 day)", ui.pct(P["VaR 95% (1 day)"]),
+                       vs((P["VaR 95% (1 day)"] - B["VaR 95% (1 day)"]) * 100), accent=ui.AMBER, icon_name="warning",
+                       tooltip="On 95% of days the loss was smaller than this"),
+           ui.kpi_card("Sortino ratio", f"{P['sortino']:.2f}", vs(P["sortino"] - B["sortino"], fmt="{:+.2f}"),
+                       accent=ui.BLUE, icon_name="balance", tooltip="Return per unit of downside deviation")] if advanced else
+          [ui.kpi_card("Worst fall", ui.pct(P["max drawdown"]), vs((P["max drawdown"] - B["max drawdown"]) * 100),
+                       accent=ui.AMBER, icon_name="trending_down",
+                       tooltip="Biggest drop from a high point to the next low (max drawdown)"),
+           ui.kpi_card("Typical yearly swing", ui.pct(P["volatility"]),
+                       vs((P["volatility"] - B["volatility"]) * 100, good_if_higher=False), accent=ui.AMBER,
+                       icon_name="waves", tooltip="Annual volatility. Lower = calmer")]),
         ui.kpi_card("Months with a gain", ui.pct(P["positive months"], 0),
                     vs((P["positive months"] - B["positive months"]) * 100, fmt="{:+.0f} pts"),
                     accent=ui.BLUE, icon_name="calendar_month", tooltip="Share of calendar months that ended up"),
@@ -735,8 +773,10 @@ elif active_tab == "Risk":
         fig.update_xaxes(title="Annual volatility (%)", range=[x_min, x_max])
         fig.update_yaxes(title="Annual return (%)", range=[y_min, y_max])
         show_chart(ui.style(fig, 440, margin=dict(r=24)))
+        n_calmer = int((rr["volatility"] > kp["Volatility"]).sum())
+        takeaway(f"the portfolio swings less than {n_calmer} of {len(rr)} stocks, yet grows {kp['Annual return']:.0%} a year.")
     with b:
-        section("Drawdown", "Peak-to-trough drop on each day")
+        section("Worst falls (drawdown)", "How far below its previous high the value was on each day")
         dd_p, dd_b = A.drawdown_series(g_port) * 100, A.drawdown_series(g_bench) * 100
         fig = go.Figure()
         fig.add_trace(go.Scatter(x=dd_p.index, y=dd_p, fill="tozeroy", name="Your portfolio",
@@ -749,6 +789,9 @@ elif active_tab == "Risk":
         fig.update_layout(hovermode="x unified")
         fig.update_yaxes(title="Drawdown (%)", range=[min(dd_p.min(), dd_b.min()) * 1.18, 3])
         show_chart(ui.style(fig, 440))
+        takeaway(f"worst fall {ep['depth']:.0%} ({ep['peak']:%b %Y} to {ep['trough']:%b %Y}), vs "
+                 f"{kb['Max drawdown']:.0%} for the {bench_name}; "
+                 + (f"back to the old high by {ep['recovery']:%b %Y}." if ep["recovery"] is not None else "not yet recovered."))
 
     section("Risk over time", "60-day rolling volatility (annualised). Spikes mark stressful markets.")
     roll = pd.DataFrame({"Your portfolio": A.rolling_vol(port), bench_name: A.rolling_vol(bench_r)}).dropna() * 100
@@ -790,7 +833,7 @@ elif active_tab == "Diversify":
 
     a, b = st.columns([1.95, 1], gap="medium")
     with a:
-        section("Correlation of daily returns", "Red = move together, blue = move apart")
+        section("Do they move together?", "Correlation of daily returns: 1 = always together, 0 = no link. Red = together, blue = apart")
         cm = corr.rename(index=compact_name, columns=compact_name)
         fig = px.imshow(cm, zmin=-1, zmax=1, text_auto=".2f", aspect="auto",
                         color_continuous_scale=[[0, ui.BLUE], [0.5, "#f3f4f6"], [1, "#dc3c3d"]])
@@ -799,8 +842,11 @@ elif active_tab == "Diversify":
         fig.update_xaxes(dtick=1, tickangle=-30, side="bottom")
         fig.update_yaxes(dtick=1)
         show_chart(ui.style(fig, 500, legend=False, margin=dict(l=16, r=16, t=24, b=36)))
+        if len(off):
+            hp = off.idxmax()
+            takeaway(f"the closest pair is {A.name(hp[0])} and {A.name(hp[1])} ({off.max():.2f}): two Korean chip makers. Most Korea–US pairs sit near 0.")
     with b:
-        section("The free lunch", "Single-stock risk vs portfolio risk")
+        section("Why mixing helps", "Single-stock risk vs portfolio risk")
         dv = pd.DataFrame({
             "what": ["Weighted avg<br>stock", "Your<br>portfolio", bench_name],
             "vol": [avg_vol * 100, kp["Volatility"] * 100, kb["Volatility"] * 100],
@@ -838,7 +884,7 @@ elif active_tab == "Beta":
 
     a, b = st.columns(2, gap="medium")
     with a:
-        section("Beta of each stock", "Orange > 1 (amplifies), blue ≤ 1 (dampens)")
+        section("Beta of each stock", "How much a stock moves when its market moves 1%. Orange > 1 (amplifies), blue ≤ 1 (dampens)")
         fig = px.bar(bt, x="stock", y="beta", text="beta",
                      color=np.where(bt["beta"] > 1, "Amplifies (> 1)", "Dampens (≤ 1)"),
                      hover_data={"benchmark": True, "R2": ":.2f"},
@@ -854,6 +900,8 @@ elif active_tab == "Beta":
         fig.update_yaxes(range=[y_lo, y_hi], title="Beta")
         fig.update_xaxes(tickangle=-30)
         show_chart(ui.style(fig, 450, margin=dict(r=28, b=36)))
+        takeaway(f"{A.name(bt.index[0])} is the most market-sensitive (beta {bt['beta'].iloc[0]:.2f}); "
+                 f"{A.name(bt.index[-1])} the calmest ({bt['beta'].iloc[-1]:.2f}).")
     with b:
         section(f"{A.name(ex)} vs {A.name(ex_bench)}", f"beta = {bval:.2f}, R² = {r2:.2f} (each dot = one day)")
         sc_ = pd.DataFrame({"x": r_local[ex_bench] * 100, "y": r_local[ex] * 100})
