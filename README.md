@@ -61,7 +61,7 @@ cd slides && npm install pptxgenjs sharp && node build_slides.js
 | `report/` | `report.pdf` (6 pages), `report.md`, `figures/` (charts saved by the notebook + a dashboard screenshot) |
 | `slides/` | `slides.pptx` (13 slides + 3 backup, presenter script in the speaker notes), `slides.pdf`, and the scripts that build them: `export_slide_data.py` (numbers), `build_slides.js` (deck) and the hand-drawn figures (`fig_*.png`, `qr.png`) |
 | `assets/fonts/` | Inter font used by the PDF report (SIL Open Font License) |
-| `ai_log.md` / `ai_log.pdf` | AI-use log: 12 key prompts, what we kept or changed, and the AI errors we caught |
+| `ai_log.md` / `ai_log.pdf` | AI-use log: 13 key prompts, what we kept or changed, and the AI errors we caught |
 | `contribution_sheet.md` / `contribution_sheet.pdf` | Who did what, signed by all three members |
 | `tests/test_analysis.py` | Unit tests for `analysis.py` (drawdown, Sortino downside deviation, Carino attribution, FX conversion, beta, cleaning, live quotes) and `app/ui.py` |
 | `requirements.txt` / `requirements-dev.txt` | Libraries for the app / extra libraries for the notebook and the PDF builder |
