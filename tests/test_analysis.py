@@ -189,3 +189,17 @@ def test_faq_rules_pick_the_right_branch():
     assert ans["Did the portfolio beat the S&P 500?"].startswith("No")
     assert "not yet" in ans["What was the worst fall, and how long did it take to recover?"]
     assert "only one market" in ans["Why mix Korean and US stocks?"]
+
+
+def test_monthly_plan_adds_topups_each_new_month():
+    idx = pd.to_datetime(["2024-01-30", "2024-01-31", "2024-02-01", "2024-03-01"])
+    plan = A.monthly_plan(pd.Series(0.0, index=idx), start=1000, monthly=100)
+    assert plan["put_in"].tolist() == [1000, 1000, 1100, 1200]
+    assert plan["value"].iloc[-1] == pytest.approx(1200)
+
+
+def test_projection_matches_closed_form():
+    out = A.projection(start=0, monthly=100, years=1, yearly_rate=0.0)
+    assert out["value"].iloc[-1] == pytest.approx(1200)
+    one = A.projection(start=1000, monthly=0, years=2, yearly_rate=0.10)
+    assert one["value"].iloc[-1] == pytest.approx(1000 * 1.1 ** 2)

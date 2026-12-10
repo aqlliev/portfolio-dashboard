@@ -820,3 +820,32 @@ def faq(port, bench_r, bench_name, rs, weights, invested=1000, sym="$"):
                     "This mix holds only one market. Add stocks from the other market to see how much "
                     "the swing drops when the two are combined."))
     return out
+
+
+# ---------------------------------------------------------------------------
+# Investment calculator: monthly top-ups on real history, and a simple projection
+# ---------------------------------------------------------------------------
+def monthly_plan(daily_ret, start=1000.0, monthly=100.0):
+    """Invest `start` on day one, add `monthly` on the first trading day of each new month,
+    and let the money follow the real daily returns. Returns a DataFrame with 'put_in' and 'value'."""
+    value, put_in, rows, last = float(start), float(start), [], None
+    for d, r in daily_ret.items():
+        if last is not None and (d.year, d.month) != (last.year, last.month):
+            value += monthly
+            put_in += monthly
+        value *= 1 + r
+        rows.append((d, put_in, value))
+        last = d
+    return pd.DataFrame(rows, columns=["date", "put_in", "value"]).set_index("date")
+
+
+def projection(start=1000.0, monthly=100.0, years=10, yearly_rate=0.091):
+    """Grow `start` at a fixed yearly rate, compounded monthly, adding `monthly` at each month end.
+    Returns a DataFrame indexed by month number (0..years*12) with 'put_in' and 'value'."""
+    m_rate = (1 + yearly_rate) ** (1 / 12) - 1
+    value, put_in, rows = float(start), float(start), [(0, start, start)]
+    for m in range(1, int(years * 12) + 1):
+        value = value * (1 + m_rate) + monthly
+        put_in += monthly
+        rows.append((m, put_in, value))
+    return pd.DataFrame(rows, columns=["month", "put_in", "value"]).set_index("month")

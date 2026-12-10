@@ -109,6 +109,7 @@ TAB_LABELS = {   # keys stay short (used in code); labels are the plain question
     "Diversify": ":material/hub: Why mix markets?",
     "Beta": ":material/speed: How market-sensitive?",
     "FAQ": ":material/quiz: Key numbers & FAQ",
+    "Calc": ":material/calculate: Investment calculator",
     "Data": ":material/table_view: Data & glossary",
 }
 
@@ -1063,7 +1064,73 @@ elif active_tab == "FAQ":
 
 
 # ---------------------------------------------------------------------------
-# View 7: Data & glossary (lazy-rendered)
+# View 7: Investment calculator (monthly top-ups on real history + a simple projection)
+# ---------------------------------------------------------------------------
+elif active_tab == "Calc":
+    step = {"$": (1_000, 100), "₩": (1_000_000, 100_000)}.get(sym, (100, 10))
+    c1, c2 = st.columns(2)
+    start_amt = c1.number_input(f"Starting amount ({cur_label})", min_value=0, value=step[0], step=step[1], key="calc_start")
+    month_amt = c2.number_input(f"Added every month ({cur_label})", min_value=0, value=step[1], step=step[1], key="calc_month")
+    if start_amt == 0 and month_amt == 0:
+        st.info("Enter a starting amount or a monthly amount to see the result.")
+        st.stop()
+
+    # Part 1: what this plan really did with our stocks
+    section("Looking back: what this plan really earned",
+            f"Real daily returns of your {len(picks)}-stock portfolio, {start_d:%b %Y} to {end_d:%b %Y}. "
+            "The monthly amount is added on the first trading day of each month.")
+    plan, plan_b = A.monthly_plan(port, start_amt, month_amt), A.monthly_plan(bench_r, start_amt, month_amt)
+    put_in, now_v, now_b = plan["put_in"].iloc[-1], plan["value"].iloc[-1], plan_b["value"].iloc[-1]
+    k1, k2, k3 = st.columns(3)
+    k1.metric("Money put in", ui.money(put_in, sym, compact=False))
+    k2.metric("Your portfolio now", ui.money(now_v, sym, compact=False), f"{now_v / put_in - 1:+.0%} on money put in" if put_in else None)
+    k3.metric(f"Same plan in the {bench_name}", ui.money(now_b, sym, compact=False), f"{now_b / put_in - 1:+.0%}" if put_in else None)
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=plan.index, y=plan["put_in"], name="Money put in", line=dict(color="#9ca3af", dash="dot")))
+    fig.add_trace(go.Scatter(x=plan_b.index, y=plan_b["value"], name=bench_name, line=dict(color="#9ca3af", width=1.5)))
+    fig.add_trace(go.Scatter(x=plan.index, y=plan["value"], name="Your portfolio", line=dict(color=ui.BLUE, width=2.5)))
+    fig.update_layout(height=360, margin=dict(l=10, r=10, t=10, b=10), hovermode="x unified",
+                      legend=dict(orientation="h", y=1.08), yaxis=dict(tickprefix=sym, tickformat=",.0f"))
+    st.plotly_chart(fig, width="stretch", config=ui.PLOTLY_CONFIG)
+
+    # Part 2: a simple look ahead at a fixed yearly rate
+    section("Looking ahead: a simple projection",
+            "Maths only: the same growth every year, compounded monthly, with no crashes, fees or taxes")
+    r_port, r_bench = A.annual_return(port), A.annual_return(bench_r)
+    c3, c4 = st.columns(2)
+    years = c3.slider("Years ahead", 1, 30, 10, key="calc_years")
+    choice = c4.segmented_control("Yearly growth rate", [f"{bench_name} history", "Our portfolio history", "My own"],
+                                  default=f"{bench_name} history", key="calc_rate")
+    if choice == "Our portfolio history":
+        rate = r_port
+    elif choice == "My own":
+        rate = st.slider("My yearly rate (%)", -10.0, 30.0, 7.0, 0.5, key="calc_own") / 100
+    else:
+        rate = r_bench
+    proj = A.projection(start_amt, month_amt, years, rate)
+    p_in, p_end = proj["put_in"].iloc[-1], proj["value"].iloc[-1]
+    k4, k5, k6 = st.columns(3)
+    k4.metric("Growth rate used", f"{rate:.1%} a year")
+    k5.metric(f"Money put in over {years} years", ui.money(p_in, sym, compact=False))
+    k6.metric("Projected value", ui.money(p_end, sym, compact=False), f"{ui.money(p_end - p_in, sym, compact=False)} from growth")
+    yrs = proj.index / 12
+    fig2 = go.Figure()
+    fig2.add_trace(go.Scatter(x=yrs, y=proj["put_in"], name="Money put in", fill="tozeroy",
+                              line=dict(color="#9ca3af"), fillcolor="rgba(156,163,175,0.35)"))
+    fig2.add_trace(go.Scatter(x=yrs, y=proj["value"], name="Projected value", fill="tonexty",
+                              line=dict(color=ui.BLUE, width=2.5), fillcolor="rgba(37,99,235,0.18)"))
+    fig2.update_layout(height=340, margin=dict(l=10, r=10, t=10, b=10), hovermode="x unified",
+                       legend=dict(orientation="h", y=1.1), xaxis_title="Years from today",
+                       yaxis=dict(tickprefix=sym, tickformat=",.0f"))
+    st.plotly_chart(fig2, width="stretch", config=ui.PLOTLY_CONFIG)
+    if choice == "Our portfolio history" and rate > r_bench:
+        st.warning(f"{rate:.1%} a year came from an unusual AI and chip boom. Repeating it for {years} years is unlikely; "
+                   f"the {bench_name}'s {r_bench:.1%} is a safer guess.")
+    st.caption("Looking back uses real prices. Looking ahead is only a calculation, not a forecast and not investment advice.")
+
+
+# ---------------------------------------------------------------------------
+# View 8: Data & glossary (lazy-rendered)
 # ---------------------------------------------------------------------------
 elif active_tab == "Data":
     section("Download the numbers", "Latest 10 trading days previewed below. Download the full filtered series as CSV.")
