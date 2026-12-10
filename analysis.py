@@ -707,3 +707,116 @@ def fetch_live_quotes(tickers=None, fallback_prices=None, timeout=5):
     quotes.sort(key=lambda q: order.get(q["ticker"], 999))
     ts = datetime.now(timezone.utc).astimezone().strftime("%H:%M")
     return quotes, live_ok, ts
+
+
+# ---------------------------------------------------------------------------
+# 10. Automatic key numbers and FAQ (rule-based text, no AI)
+# ---------------------------------------------------------------------------
+def _m(x, sym):
+    return f"{sym}{x:,.0f}"
+
+
+def key_numbers(port, bench_r, rs, weights, invested=1000, sym="$"):
+    """Headline numbers for any portfolio the user builds, as a list of (label, value, note)."""
+    g, gb = growth_of(port), growth_of(bench_r)
+    ep = drawdown_episode(g)
+    card = scorecard(rs)
+    best, worst = card["total return"].idxmax(), card["total return"].idxmin()
+    days = len(port)
+    rec = ep["recovery"]
+    rec_txt = f"{(rec - ep['trough']).days / 30.44:.0f} months to recover" if rec is not None else "not recovered yet"
+    return [
+        (f"{_m(invested, sym)} became", _m(invested * g.iloc[-1], sym), f"benchmark: {_m(invested * gb.iloc[-1], sym)}"),
+        ("Growth a year", f"{annual_return(port):.1%}", f"benchmark: {annual_return(bench_r):.1%}"),
+        ("Typical yearly swing", f"±{annual_vol(port):.1%}", f"benchmark: ±{annual_vol(bench_r):.1%}"),
+        ("Worst fall", f"{ep['depth']:.1%}", f"{ep['peak']:%b %Y} → {ep['trough']:%b %Y}, {rec_txt}"),
+        ("Sharpe ratio", f"{sharpe(port):.2f}", f"benchmark: {sharpe(bench_r):.2f}"),
+        ("Months that went up", f"{positive_months(port):.0%}", f"of {len((1 + port).resample('ME').prod())} months"),
+        ("Best stock", name(best), f"{card.loc[best, 'total return']:+.0%} total"),
+        ("Weakest stock", name(worst), f"{card.loc[worst, 'total return']:+.0%} total"),
+        ("Trading days", f"{days:,}", f"{port.index[0]:%d %b %Y} → {port.index[-1]:%d %b %Y}"),
+    ]
+
+
+def faq(port, bench_r, bench_name, rs, weights, invested=1000, sym="$"):
+    """Frequently asked questions answered from the numbers with if/else rules. Returns [(question, answer)]."""
+    g, gb = growth_of(port), growth_of(bench_r)
+    end_v, end_b = invested * g.iloc[-1], invested * gb.iloc[-1]
+    ep = drawdown_episode(g)
+    vol_p, vol_b = annual_vol(port), annual_vol(bench_r)
+    card = scorecard(rs)
+    contrib = contributions(rs, weights)
+    top = contrib.idxmax()
+    daily = port
+    best_day, worst_day = daily.idxmax(), daily.idxmin()
+    yearly = (1 + port).groupby(port.index.year).prod() - 1
+    by, wy = yearly.idxmax(), yearly.idxmin()
+    kr = [t for t in rs.columns if STOCKS.get(t, ("", "", ""))[2] == "KR"]
+    us = [t for t in rs.columns if STOCKS.get(t, ("", "", ""))[2] == "US"]
+    out = []
+
+    ratio = end_v / end_b if end_b else float("nan")
+    if end_v >= end_b:
+        a = (f"Yes. {_m(invested, sym)} grew to {_m(end_v, sym)}, while the same money in the {bench_name} "
+             f"became {_m(end_b, sym)}, about {ratio:.1f}× as much.")
+    else:
+        a = (f"No. {_m(invested, sym)} grew to {_m(end_v, sym)}, below the {bench_name}'s {_m(end_b, sym)}.")
+    out.append((f"Did the portfolio beat the {bench_name}?", a))
+
+    out.append(("What would my money be worth today?",
+                f"{_m(invested, sym)} invested on {port.index[0]:%d %b %Y} would be {_m(end_v, sym)} on "
+                f"{port.index[-1]:%d %b %Y}, a total gain of {g.iloc[-1] - 1:+.0%} or {annual_return(port):.1%} a year."))
+
+    a = (f"{ep['depth']:.1%}, from the peak in {ep['peak']:%b %Y} to the bottom in {ep['trough']:%b %Y}. ")
+    if ep["recovery"] is not None:
+        months = (ep["recovery"] - ep["trough"]).days / 30.44
+        a += f"It was back at its old high by {ep['recovery']:%b %Y}, about {months:.0f} months after the bottom."
+    else:
+        a += "It has not yet climbed back to that old high."
+    out.append(("What was the worst fall, and how long did it take to recover?", a))
+
+    if vol_p > vol_b * 1.05:
+        a = f"Yes, a bit. It swings about ±{vol_p:.1%} a year versus ±{vol_b:.1%} for the {bench_name}."
+    elif vol_p < vol_b * 0.95:
+        a = f"No, it was calmer: ±{vol_p:.1%} a year versus ±{vol_b:.1%} for the {bench_name}."
+    else:
+        a = f"About the same: ±{vol_p:.1%} a year versus ±{vol_b:.1%} for the {bench_name}."
+    out.append(("Is it riskier than the market?", a))
+
+    s = sharpe(port)
+    out.append(("Was the extra risk worth it?",
+                f"The Sharpe ratio is {s:.2f} (above 1 counts as good) versus {sharpe(bench_r):.2f} for the "
+                f"{bench_name}. " + ("So each unit of risk earned more than the market did."
+                                    if s > sharpe(bench_r) else "So the market paid better for each unit of risk.")))
+
+    share = contrib[top] / contrib[contrib > 0].sum() if (contrib > 0).any() else float("nan")
+    out.append(("Which stock helped the most?",
+                f"{name(top)} added {contrib[top]:+.1%} to the portfolio"
+                + (f", about {share:.0%} of all the gains." if share == share else ".")
+                + f" The weakest was {name(card['total return'].idxmin())} "
+                  f"({card['total return'].min():+.0%} on its own)."))
+
+    out.append(("What were the best and worst years?",
+                f"Best: {by} ({yearly[by]:+.0%}). Worst: {wy} ({yearly[wy]:+.0%}). "
+                f"Partial years at the start or end count only the days in the chosen period."))
+
+    out.append(("What were the biggest single days?",
+                f"Best day: {best_day:%d %b %Y} ({daily[best_day]:+.1%}). "
+                f"Worst day: {worst_day:%d %b %Y} ({daily[worst_day]:+.1%})."))
+
+    out.append(("How often did it go up?",
+                f"In {positive_months(port):.0%} of months and on {(daily > 0).mean():.0%} of trading days."))
+
+    if kr and us:
+        corr = rs.corr().loc[kr, us].stack().mean()
+        kr_g = growth_of(portfolio_returns(rs[kr], equal_weights(kr))).iloc[-1] - 1
+        us_g = growth_of(portfolio_returns(rs[us], equal_weights(us))).iloc[-1] - 1
+        win = "Korea" if kr_g >= us_g else "The US"
+        out.append(("Why mix Korean and US stocks?",
+                    f"{win} won this period (Korea {kr_g:+.0%}, US {us_g:+.0%}), but the two markets barely move "
+                    f"together (average correlation {corr:.2f}), so their bad days often cancel out."))
+    else:
+        out.append(("Why mix Korean and US stocks?",
+                    "This mix holds only one market. Add stocks from the other market to see how much "
+                    "the swing drops when the two are combined."))
+    return out

@@ -155,3 +155,37 @@ def test_market_heatmap_html_and_offline_fallback():
     html_kr = ui.market_heatmap_html(sample, False, "16:00", is_korean_conv=True)
     assert "Red = up, blue = down" in html_kr
     assert "Latest close" in html_kr
+
+
+def _real_portfolio(stocks=None):
+    px = A.load_clean("USD")[0]
+    r = A.daily_returns(px)
+    stocks = stocks or [t for t in A.STOCKS if t in r.columns]
+    w = A.equal_weights(stocks)
+    return A.portfolio_returns(r[stocks], w), r, stocks, w
+
+
+def test_key_numbers_match_headline_results():
+    port, r, stocks, w = _real_portfolio()
+    nums = {lab: (val, note) for lab, val, note in A.key_numbers(port, r["^GSPC"], r[stocks], w)}
+    assert nums["$1,000 became"][0] == "$3,229"
+    assert nums["Growth a year"][0] == "25.6%"
+    assert nums["Worst fall"][0] == "-33.9%"
+
+
+def test_faq_rules_pick_the_right_branch():
+    port, r, stocks, w = _real_portfolio()
+    answers = dict(A.faq(port, r["^GSPC"], "S&P 500", r[stocks], w))
+    assert answers["Did the portfolio beat the S&P 500?"].startswith("Yes")
+    assert "Jun 2023" in answers["What was the worst fall, and how long did it take to recover?"]
+
+    # A steadily falling portfolio must say "No" and "not yet recovered"
+    idx = pd.date_range("2024-01-01", periods=120, freq="B")
+    down = pd.DataFrame({"AAPL": -0.002, "NVDA": -0.001}, index=idx)
+    up = pd.Series(0.001, index=idx)
+    wd = A.equal_weights(["AAPL", "NVDA"])
+    pd_ = A.portfolio_returns(down, wd)
+    ans = dict(A.faq(pd_, up, "S&P 500", down, wd))
+    assert ans["Did the portfolio beat the S&P 500?"].startswith("No")
+    assert "not yet" in ans["What was the worst fall, and how long did it take to recover?"]
+    assert "only one market" in ans["Why mix Korean and US stocks?"]

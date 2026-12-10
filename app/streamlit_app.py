@@ -108,6 +108,7 @@ TAB_LABELS = {   # keys stay short (used in code); labels are the plain question
     "Risk": ":material/shield: How bumpy was it?",
     "Diversify": ":material/hub: Why mix markets?",
     "Beta": ":material/speed: How market-sensitive?",
+    "FAQ": ":material/quiz: Key numbers & FAQ",
     "Data": ":material/table_view: Data & glossary",
 }
 
@@ -1040,7 +1041,29 @@ elif active_tab == "Beta":
 
 
 # ---------------------------------------------------------------------------
-# View 6: Data & glossary (lazy-rendered)
+# View 6: Key numbers & FAQ, computed by Python rules for the current mix (no AI)
+# ---------------------------------------------------------------------------
+elif active_tab == "FAQ":
+    section("Key numbers", f"Recalculated for your {len(picks)} stocks, {rule.lower()}, "
+                           f"{start_d:%b %Y} to {end_d:%b %Y}, in {cur_label}")
+    nums = A.key_numbers(port, bench_r, rs, weights, invested=invested, sym=sym)
+    for row in range(0, len(nums), 3):
+        cols = st.columns(3)
+        for col, (lab, val, note) in zip(cols, nums[row:row + 3]):
+            with col.container(border=True):
+                st.metric(lab, val)
+                st.caption(note)
+
+    section("Frequently asked questions", "Answers written automatically from the numbers above, "
+                                          "so they change when you change the portfolio")
+    for i, (q, a) in enumerate(A.faq(port, bench_r, bench_name, rs, weights, invested=invested, sym=sym)):
+        with st.expander(q, expanded=(i == 0)):
+            st.write(a)
+    st.caption("Rule-based answers from historical data (Python if/else templates, no AI). Not investment advice.")
+
+
+# ---------------------------------------------------------------------------
+# View 7: Data & glossary (lazy-rendered)
 # ---------------------------------------------------------------------------
 elif active_tab == "Data":
     section("Download the numbers", "Latest 10 trading days previewed below. Download the full filtered series as CSV.")

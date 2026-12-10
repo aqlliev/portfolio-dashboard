@@ -49,7 +49,7 @@ cd slides && npm install pptxgenjs sharp && node build_slides.js
 |---|---|
 | `analysis.py` | All shared functions: download with CSV fallback, cleaning (with log), returns, volatility, **our own `max_drawdown()`**, **beta via `LinearRegression`**, portfolio weights, Sharpe, findings and recommendations |
 | `notebook/analysis.ipynb` | Business question, data loading, cleaning, analysis (Q1-Q5 + beta), 15 charts, recommendations, conclusions |
-| `app/streamlit_app.py` | Portfolio Dashboard: collapsible sidebar controls, live Market Heatmap popover (Yahoo Finance 1-day quotes), currency switch ($/₩/local), quick picks, benchmark, period buttons, weighting rule, KPI cards, key insights, stock cards, scorecard, yearly heatmap, risk, diversification, beta, glossary, CSV download |
+| `app/streamlit_app.py` | Portfolio Dashboard: collapsible sidebar controls, live Market Heatmap popover (Yahoo Finance 1-day quotes), currency switch ($/₩/local), quick picks, benchmark, period buttons, weighting rule, KPI cards, key insights, stock cards, scorecard, yearly heatmap, risk, diversification, beta, automatic Key numbers & FAQ (rule-based Python, no AI), glossary, CSV download |
 | `app/ui.py` | Dashboard look and feel: colour palette (chosen by job, colour-blind checked), CSS, cards, chart style |
 | `build_docs.py` | Builds `report/report.pdf` (and `report.md`) with every number computed from the data |
 | `data/prices.csv` | Raw daily adjusted close prices from Yahoo Finance (232 KB) |
