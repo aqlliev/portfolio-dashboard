@@ -1077,25 +1077,43 @@ elif active_tab == "Calc":
 
     # Part 1: what this plan really did with our stocks
     section("Looking back: what this plan really earned",
-            f"Real daily returns of your {len(picks)}-stock portfolio, {start_d:%b %Y} to {end_d:%b %Y}. "
-            "The monthly amount is added on the first trading day of each month.")
+            f"Real prices of your {len(picks)}-stock portfolio, {start_d:%d %b %Y} to {end_d:%d %b %Y}")
     plan, plan_b = A.monthly_plan(port, start_amt, month_amt), A.monthly_plan(bench_r, start_amt, month_amt)
     put_in, now_v, now_b = plan["put_in"].iloc[-1], plan["value"].iloc[-1], plan_b["value"].iloc[-1]
-    k1, k2, k3 = st.columns(3)
-    k1.metric("Money put in", ui.money(put_in, sym, compact=False))
-    k2.metric("Your portfolio now", ui.money(now_v, sym, compact=False), f"{now_v / put_in - 1:+.0%} on money put in" if put_in else None)
-    k3.metric(f"Same plan in the {bench_name}", ui.money(now_b, sym, compact=False), f"{now_b / put_in - 1:+.0%}" if put_in else None)
+    gain = now_v - put_in
+    n_top = int(round((put_in - start_amt) / month_amt)) if month_amt else 0
+    M = lambda x: ("−" if x < 0 else "") + ui.money(abs(x), sym, compact=False)
+    takeaway(f"You put in <b>{M(put_in)}</b> in total ({M(start_amt)} on {plan.index[0]:%d %b %Y}"
+             + (f" + {M(month_amt)} a month for {n_top} months" if n_top else "") + "). "
+             f"Today it is worth <b>{M(now_v)}</b>, so you {'gained' if gain >= 0 else 'lost'} "
+             f"<b>{M(abs(gain))}</b> ({gain / put_in:+.0%}). The same plan in the {bench_name} would be worth {M(now_b)}.")
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric("Total money put in", M(put_in))
+    k2.metric("Worth today", M(now_v))
+    k3.metric("Gain", M(gain), f"{gain / put_in:+.0%}")
+    k4.metric(f"Same plan in {bench_name}", M(now_b), f"{now_b / put_in - 1:+.0%}")
+
+    yr = A.plan_by_year(plan, plan_b)
+    labels = [str(y) if y != plan.index[-1].year else f"{y} (to {plan.index[-1]:%b})" for y in yr.index]
     fig = go.Figure()
-    fig.add_trace(go.Scatter(x=plan.index, y=plan["put_in"], name="Money put in", line=dict(color="#9ca3af", dash="dot")))
-    fig.add_trace(go.Scatter(x=plan_b.index, y=plan_b["value"], name=bench_name, line=dict(color="#9ca3af", width=1.5)))
-    fig.add_trace(go.Scatter(x=plan.index, y=plan["value"], name="Your portfolio", line=dict(color=ui.BLUE, width=2.5)))
-    fig.update_layout(height=360, margin=dict(l=10, r=10, t=10, b=10), hovermode="x unified",
-                      legend=dict(orientation="h", y=1.08), yaxis=dict(tickprefix=sym, tickformat=",.0f"))
+    fig.add_bar(x=labels, y=yr["put_in"], name="Money put in so far", marker_color="#cbd5e1",
+                text=[M(v) for v in yr["put_in"]], textposition="outside")
+    fig.add_bar(x=labels, y=yr["value"], name="Your portfolio worth", marker_color=ui.BLUE,
+                text=[M(v) for v in yr["value"]], textposition="outside")
+    fig.add_bar(x=labels, y=yr["bench_value"], name=f"{bench_name} worth", marker_color="#94a3b8",
+                text=[M(v) for v in yr["bench_value"]], textposition="outside")
+    fig.update_layout(barmode="group", height=380, margin=dict(l=10, r=10, t=30, b=10), uniformtext_minsize=8,
+                      legend=dict(orientation="h", y=1.12), yaxis=dict(tickprefix=sym, tickformat=",.0f"),
+                      title=dict(text="At the end of each year", font=dict(size=13)))
     st.plotly_chart(fig, width="stretch", config=ui.PLOTLY_CONFIG)
+    st.dataframe(pd.DataFrame({"Year": labels, "Put in so far": [M(v) for v in yr["put_in"]],
+                               "Worth": [M(v) for v in yr["value"]], "Gain": [M(v) for v in yr["gain"]],
+                               f"{bench_name} worth": [M(v) for v in yr["bench_value"]]}),
+                 hide_index=True, width="stretch")
 
     # Part 2: a simple look ahead at a fixed yearly rate
-    section("Looking ahead: a simple projection",
-            "Maths only: the same growth every year, compounded monthly, with no crashes, fees or taxes")
+    section("Looking ahead: if you keep going",
+            "Maths only: the same growth every year, with no crashes, fees or taxes")
     r_port, r_bench = A.annual_return(port), A.annual_return(bench_r)
     c3, c4 = st.columns(2)
     years = c3.slider("Years ahead", 1, 30, 10, key="calc_years")
@@ -1109,19 +1127,25 @@ elif active_tab == "Calc":
         rate = r_bench
     proj = A.projection(start_amt, month_amt, years, rate)
     p_in, p_end = proj["put_in"].iloc[-1], proj["value"].iloc[-1]
-    k4, k5, k6 = st.columns(3)
-    k4.metric("Growth rate used", f"{rate:.1%} a year")
-    k5.metric(f"Money put in over {years} years", ui.money(p_in, sym, compact=False))
-    k6.metric("Projected value", ui.money(p_end, sym, compact=False), f"{ui.money(p_end - p_in, sym, compact=False)} from growth")
-    yrs = proj.index / 12
+    takeaway(f"Start with {M(start_amt)}, add {M(month_amt)} a month for {years} years at {rate:.1%} a year: "
+             f"you put in <b>{M(p_in)}</b> and end with about <b>{M(p_end)}</b>, "
+             f"so <b>{M(p_end - p_in)}</b> comes from growth.")
+    k5, k6, k7 = st.columns(3)
+    k5.metric(f"Money put in over {years} years", M(p_in))
+    k6.metric("Projected value", M(p_end))
+    k7.metric("From growth", M(p_end - p_in), f"at {rate:.1%} a year")
+    every = 1 if years <= 12 else (2 if years <= 20 else 5)
+    pts = proj.iloc[::12 * every]
+    if pts.index[-1] != proj.index[-1]:
+        pts = pd.concat([pts, proj.iloc[[-1]]])
+    xl = [f"Year {m // 12}" for m in pts.index]
     fig2 = go.Figure()
-    fig2.add_trace(go.Scatter(x=yrs, y=proj["put_in"], name="Money put in", fill="tozeroy",
-                              line=dict(color="#9ca3af"), fillcolor="rgba(156,163,175,0.35)"))
-    fig2.add_trace(go.Scatter(x=yrs, y=proj["value"], name="Projected value", fill="tonexty",
-                              line=dict(color=ui.BLUE, width=2.5), fillcolor="rgba(37,99,235,0.18)"))
-    fig2.update_layout(height=340, margin=dict(l=10, r=10, t=10, b=10), hovermode="x unified",
-                       legend=dict(orientation="h", y=1.1), xaxis_title="Years from today",
-                       yaxis=dict(tickprefix=sym, tickformat=",.0f"))
+    fig2.add_bar(x=xl, y=pts["put_in"], name="Money put in", marker_color="#cbd5e1")
+    fig2.add_bar(x=xl, y=pts["value"] - pts["put_in"], name="Growth on top", marker_color=ui.BLUE,
+                 text=[M(v) for v in pts["value"]], textposition="outside")
+    fig2.update_layout(barmode="stack", height=360, margin=dict(l=10, r=10, t=30, b=10),
+                       legend=dict(orientation="h", y=1.12), yaxis=dict(tickprefix=sym, tickformat=",.0f"),
+                       title=dict(text="Grey = your own money, blue = what growth added (label = total)", font=dict(size=13)))
     st.plotly_chart(fig2, width="stretch", config=ui.PLOTLY_CONFIG)
     if choice == "Our portfolio history" and rate > r_bench:
         st.warning(f"{rate:.1%} a year came from an unusual AI and chip boom. Repeating it for {years} years is unlikely; "

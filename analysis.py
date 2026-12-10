@@ -849,3 +849,13 @@ def projection(start=1000.0, monthly=100.0, years=10, yearly_rate=0.091):
         put_in += monthly
         rows.append((m, put_in, value))
     return pd.DataFrame(rows, columns=["month", "put_in", "value"]).set_index("month")
+
+
+def plan_by_year(plan, bench_plan=None):
+    """Year-end snapshot of a monthly plan: money put in so far, value, gain (and the benchmark's value)."""
+    y = plan.groupby(plan.index.year).last()
+    y["gain"] = y["value"] - y["put_in"]
+    if bench_plan is not None:
+        y["bench_value"] = bench_plan.groupby(bench_plan.index.year).last()["value"]
+    y.index.name = "year"
+    return y
