@@ -112,6 +112,36 @@ TAB_LABELS = {   # keys stay short (used in code); labels are the plain question
     "Calc": ":material/calculate: Investment calculator",
     "Data": ":material/table_view: Data & glossary",
 }
+DOCK = {   # the 5 essential views, shown as an app-style bottom dock
+    "Overview": ":material/home: Home",
+    "Stocks": ":material/view_kanban: Stocks",
+    "Risk": ":material/shield: Risk",
+    "Calc": ":material/calculate: Calculator",
+    "FAQ": ":material/quiz: FAQ",
+}
+MORE = {   # deeper views, opened from the side panel
+    "Diversify": ":material/hub: Why mix markets?",
+    "Beta": ":material/speed: How market-sensitive?",
+    "Data": ":material/table_view: Data & glossary",
+}
+st.session_state.setdefault("view", "Overview")
+st.session_state.setdefault("dock", "Overview")
+
+
+def _pick_dock():
+    v = st.session_state.get("dock")
+    if v:
+        st.session_state.view, st.session_state.more = v, None
+    else:   # tapping the active button again keeps the current view selected
+        st.session_state.dock = st.session_state.view if st.session_state.view in DOCK else None
+
+
+def _pick_more():
+    v = st.session_state.get("more")
+    if v:
+        st.session_state.view, st.session_state.dock = v, None
+    elif st.session_state.view in MORE:
+        st.session_state.more = st.session_state.view
 
 
 def label(t):
@@ -192,6 +222,10 @@ def apply_preset():
 with st.sidebar:
     brand_slot = st.empty()
     summary_slot = st.empty()
+    with st.container(key="more_views"):
+        st.markdown('<div class="sb-label">More views</div>', unsafe_allow_html=True)
+        st.pills("More views", list(MORE), key="more", format_func=MORE.get, selection_mode="single",
+                 on_change=_pick_more, label_visibility="collapsed")
 
     # --- Section 1: Portfolio
     with st.expander(":material/pie_chart: 1. Pick your stocks", expanded=True):
@@ -400,7 +434,7 @@ money_fmt = f"{sym}%{{y:,.0f}}"
 # ---------------------------------------------------------------------------
 # Top bar, page header, and non-overlapping top view switcher
 # ---------------------------------------------------------------------------
-current_tab = st.session_state.get("active_tab") or "Overview"
+current_tab = {**DOCK, **MORE}.get(st.session_state.view, "Home").split(": ", 1)[-1]
 
 tb_left, tb_right = st.columns([5, 1.5], vertical_alignment="center")
 with tb_left:
@@ -451,10 +485,12 @@ st.markdown(ui.hero(
      f"{ui.icon('flag')} vs {bench_name}"]), unsafe_allow_html=True)
 
 with st.container(key="nav_wrap"):
-    active_tab = st.segmented_control(
-        "Dashboard view", list(TAB_LABELS), default="Overview", key="active_tab",
-        format_func=TAB_LABELS.get, label_visibility="collapsed",
-    ) or "Overview"
+    st.segmented_control("Dashboard view", list(DOCK), key="dock", format_func=DOCK.get,
+                         on_change=_pick_dock, label_visibility="collapsed")
+active_tab = st.session_state.view
+if active_tab in MORE:
+    st.markdown(f'<div class="more-crumb">{ui.icon("menu_open")} {MORE[active_tab].split(": ", 1)[1]} '
+                f'<span>· opened from the side panel</span></div>', unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------------------
@@ -470,7 +506,7 @@ if active_tab == "Overview":
         f"Worst fall along the way: {abs(kp['Max drawdown']):.0%}.",
         ["Pick stocks in the side menu, or tap <b>Korea only</b> / <b>USA only</b>.",
          "Choose how to split the money: <b>Equal</b>, <b>Calm</b> (more in steadier stocks) or <b>Custom</b>.",
-         "Use the tabs above each question: which stocks won, how bumpy it was, why mixing helps.",
+         "Use the dock at the bottom: Stocks, Risk, Calculator and FAQ. Deeper views are in the side panel.",
          "Hover any card or chart for exact numbers."])
 
     welcome_ph = st.empty()
@@ -1095,6 +1131,7 @@ elif active_tab == "Calc":
 
     yr = A.plan_by_year(plan, plan_b)
     labels = [str(y) if y != plan.index[-1].year else f"{y} (to {plan.index[-1]:%b})" for y in yr.index]
+    st.markdown("**At the end of each year**")
     fig = go.Figure()
     fig.add_bar(x=labels, y=yr["put_in"], name="Money put in so far", marker_color="#cbd5e1",
                 text=[M(v) for v in yr["put_in"]], textposition="outside")
@@ -1102,9 +1139,10 @@ elif active_tab == "Calc":
                 text=[M(v) for v in yr["value"]], textposition="outside")
     fig.add_bar(x=labels, y=yr["bench_value"], name=f"{bench_name} worth", marker_color="#94a3b8",
                 text=[M(v) for v in yr["bench_value"]], textposition="outside")
-    fig.update_layout(barmode="group", height=380, margin=dict(l=10, r=10, t=30, b=10), uniformtext_minsize=8,
-                      legend=dict(orientation="h", y=1.12), yaxis=dict(tickprefix=sym, tickformat=",.0f"),
-                      title=dict(text="At the end of each year", font=dict(size=13)))
+    fig.update_layout(barmode="group", height=380, margin=dict(l=10, r=10, t=40, b=10), uniformtext_minsize=8,
+                      legend=dict(orientation="h", y=1.14), yaxis=dict(tickprefix=sym, tickformat=",.0f"),
+                      xaxis=dict(type="category"),
+                      )
     st.plotly_chart(fig, width="stretch", config=ui.PLOTLY_CONFIG)
     st.dataframe(pd.DataFrame({"Year": labels, "Put in so far": [M(v) for v in yr["put_in"]],
                                "Worth": [M(v) for v in yr["value"]], "Gain": [M(v) for v in yr["gain"]],
@@ -1139,13 +1177,14 @@ elif active_tab == "Calc":
     if pts.index[-1] != proj.index[-1]:
         pts = pd.concat([pts, proj.iloc[[-1]]])
     xl = [f"Year {m // 12}" for m in pts.index]
+    st.markdown("**Grey = your own money, blue = what growth added** (label on top = total)")
     fig2 = go.Figure()
     fig2.add_bar(x=xl, y=pts["put_in"], name="Money put in", marker_color="#cbd5e1")
     fig2.add_bar(x=xl, y=pts["value"] - pts["put_in"], name="Growth on top", marker_color=ui.BLUE,
                  text=[M(v) for v in pts["value"]], textposition="outside")
     fig2.update_layout(barmode="stack", height=360, margin=dict(l=10, r=10, t=30, b=10),
                        legend=dict(orientation="h", y=1.12), yaxis=dict(tickprefix=sym, tickformat=",.0f"),
-                       title=dict(text="Grey = your own money, blue = what growth added (label = total)", font=dict(size=13)))
+                       xaxis=dict(type="category"))
     st.plotly_chart(fig2, width="stretch", config=ui.PLOTLY_CONFIG)
     if choice == "Our portfolio history" and rate > r_bench:
         st.warning(f"{rate:.1%} a year came from an unusual AI and chip boom. Repeating it for {years} years is unlikely; "

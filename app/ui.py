@@ -115,17 +115,37 @@ header[data-testid="stHeader"] { background: transparent !important; height: 2.8
         padding: 3px 10px; font-size: .78rem; font-weight: 500; white-space: nowrap; }
 .chip .ms { font-size: 1.05em; color: var(--muted); margin-right: 3px; }
 
-/* Top view navigation bar (clean, non-overlapping, mobile-safe) */
-.st-key-nav_wrap { margin: 2px 0 14px 0; }
-.st-key-nav_wrap [data-testid="stButtonGroup"] { width: 100%; }
-.st-key-nav_wrap [data-testid="stButtonGroup"] > div {
-  background: #ffffff; border: 1px solid var(--line); border-radius: 12px; padding: 4px; gap: 4px;
-  display: flex; flex-wrap: wrap; width: 100%;
+/* Bottom dock navigation (app style, 5 essential views) */
+.st-key-nav_wrap {
+  position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 999990;
+  width: min(640px, calc(100vw - 24px)); background: rgba(255,255,255,.94);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--line); border-radius: 20px; padding: 6px;
+  box-shadow: 0 10px 30px rgba(17,24,39,.14), 0 2px 6px rgba(17,24,39,.06);
 }
+.st-key-nav_wrap [data-testid="stElementContainer"], .st-key-nav_wrap [data-testid="stButtonGroup"] { width: 100% !important; }
+.st-key-nav_wrap [role="radiogroup"], .st-key-nav_wrap [data-testid="stButtonGroup"] > div { display: flex; flex-wrap: nowrap; gap: 4px; width: 100%; }
 .st-key-nav_wrap [data-testid="stButtonGroup"] button {
-  border-radius: 9px !important; padding: 7px 14px !important; font-weight: 600 !important;
-  flex: 1 1 auto; justify-content: center;
+  flex: 1 1 0; flex-direction: column; justify-content: center; gap: 2px; min-width: 0;
+  border: none !important; border-radius: 14px !important; padding: 7px 4px !important;
+  font-size: .74rem !important; font-weight: 600 !important; background: transparent !important; color: var(--muted) !important;
 }
+.st-key-nav_wrap [data-testid="stButtonGroup"] button p { font-size: .74rem !important; white-space: nowrap; margin: 0; }
+.st-key-nav_wrap button > div, .st-key-nav_wrap button span[data-has-shortcut] { width: 100%; overflow: visible !important; }
+.st-key-nav_wrap [role="radiogroup"] { width: 100% !important; max-width: none !important; }
+.st-key-nav_wrap [role="radiogroup"] button { flex: 1 1 0 !important; width: auto !important; max-width: none !important;
+  height: auto !important; min-height: 54px !important; overflow: visible !important; }
+.st-key-nav_wrap button span[data-has-shortcut] { display: flex !important; flex-direction: column; align-items: center; gap: 1px; }
+.st-key-nav_wrap [data-testid="stButtonGroup"] button [data-testid="stIconMaterial"] { font-size: 1.35rem !important; }
+.st-key-nav_wrap [data-testid="stButtonGroup"] button[kind="segmented_controlActive"],
+.st-key-nav_wrap [data-testid="stButtonGroup"] button[aria-checked="true"] {
+  background: #eef4fd !important; color: #257de0 !important;
+}
+section.main .block-container, [data-testid="stMainBlockContainer"] { padding-bottom: 110px !important; }
+.more-crumb { font-size: .82rem; color: var(--ink2); font-weight: 600; margin: 0 0 10px 0; }
+.more-crumb span { color: var(--muted); font-weight: 500; }
+.sb-label { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+            color: var(--muted); margin: 6px 0 4px 2px; }
 
 /* Announcement banner */
 .banner { display: flex; align-items: center; gap: 12px; background: #efefed; border: 1px solid var(--line);
@@ -339,7 +359,8 @@ div[data-testid="stPopoverBody"] button[kind="secondary"] {
   .kpi .value { font-size: 1.2rem; }
   .topbar .avatars { display: none; }
   .banner a.btn { display: none; }
-  .st-key-nav_wrap [data-testid="stButtonGroup"] button { padding: 6px 8px !important; font-size: .78rem !important; }
+  .st-key-nav_wrap { bottom: 8px; border-radius: 18px; padding: 4px; }
+  .st-key-nav_wrap [data-testid="stButtonGroup"] button p { font-size: .68rem !important; }
 }
 @media (max-width: 460px) {
   .kpi-grid, .kpi-grid-4 { grid-template-columns: 1fr; }
