@@ -45,11 +45,42 @@ def prices_in(currency):
     return A.convert_prices(raw_prices, fx_series, currency)
 
 
-@st.cache_data(ttl=60, show_spinner=False)
-def live_market_quotes():
-    """Real-time / latest 1-day market quotes for all tracked stocks & indices (60s TTL)."""
-    raw_prices, _, _, _ = load_data()
-    return A.fetch_live_quotes(fallback_prices=raw_prices)
+@st.cache_resource
+def _live_store():
+    """One shared store for live quotes, refreshed in a background thread."""
+    import threading
+    return {"data": None, "at": 0.0, "busy": False, "thread": None, "lock": threading.Lock()}
+
+
+def _refresh_live(store, raw_prices):
+    import time
+    try:
+        store["data"] = A.fetch_live_quotes(fallback_prices=raw_prices, timeout=4)
+        store["at"] = time.time()
+    finally:
+        store["busy"] = False
+
+
+def live_market_quotes(force=False):
+    """Latest market quotes for the Live Market popover.
+
+    Speed fix: the popover's code runs on every click anywhere in the app, so quotes must never
+    block a click. Stale quotes (over 60 s) are refreshed in a background thread while the last
+    quotes are shown; the app only waits on the very first load or when Refresh is pressed.
+    """
+    import threading
+    import time
+    store = _live_store()
+    raw_prices = load_data()[0]
+    if force or store["data"] is None or time.time() - store["at"] > 60:
+        with store["lock"]:
+            if not store["busy"]:
+                store["busy"] = True
+                store["thread"] = threading.Thread(target=_refresh_live, args=(store, raw_prices), daemon=True)
+                store["thread"].start()
+    if (store["data"] is None or force) and store["thread"] is not None:
+        store["thread"].join(6)
+    return store["data"] or ([], False, "--:--")
 
 
 prices, clean_log, outliers, fx = load_data()
@@ -110,8 +141,32 @@ def compact_name(t):
     return COMPACT_NAMES.get(t, A.name(t))
 
 
+def _slim(trace):
+    """Speed fix: send less data to the browser. Dates go as short 'YYYY-MM-DD' strings and numbers
+    are rounded (4 decimals for returns, 2 for money). Charts look and hover exactly the same."""
+    for ax in ("x", "y", "z"):
+        v = getattr(trace, ax, None)
+        if v is None or isinstance(v, str):
+            continue
+        arr = np.asarray(v)
+        if arr.size < 50:
+            continue
+        if np.issubdtype(arr.dtype, np.datetime64):
+            trace[ax] = np.datetime_as_string(arr, unit="D")
+        elif np.issubdtype(arr.dtype, np.number):
+            big = np.nanmax(np.abs(arr)) >= 100 if np.isfinite(arr).any() else False
+            trace[ax] = np.round(arr.astype(float), 2 if big else 4)
+        elif arr.dtype == object and len(arr) and hasattr(arr[0], "strftime"):
+            trace[ax] = [d.strftime("%Y-%m-%d") for d in arr]
+
+
 def show_chart(fig):
     """Render every Plotly chart consistently without the overlapping modebar."""
+    for tr in fig.data:
+        _slim(tr)
+    for fr in fig.frames or []:
+        for tr in fr.data:
+            _slim(tr)
     st.plotly_chart(fig, width="stretch", config=ui.PLOTLY_CONFIG)
 
 
@@ -353,7 +408,7 @@ with tb_left:
 with tb_right:
     with st.container(key="live_market_btn"):
         with st.popover("Live Market", icon=":material/monitoring:", width="stretch"):
-            quotes, is_live, fetched_at = live_market_quotes()
+            quotes, is_live, fetched_at = live_market_quotes(force=st.session_state.pop("mh_force", False))
             mh_c1, mh_c2 = st.columns([4.4, 0.9], vertical_alignment="center")
             with mh_c1:
                 mh_filter = st.segmented_control(
@@ -363,7 +418,7 @@ with tb_right:
             with mh_c2:
                 if st.button("", icon=":material/refresh:", help="Refresh live quotes",
                              key="mh_refresh", width="stretch"):
-                    live_market_quotes.clear()
+                    st.session_state["mh_force"] = True
                     st.rerun()
 
             if mh_filter == "🇺🇸 US":
@@ -404,24 +459,30 @@ with st.container(key="nav_wrap"):
 # View 1: Overview (lazy-rendered)
 # ---------------------------------------------------------------------------
 if active_tab == "Overview":
-    st.markdown(ui.welcome(
+    def welcome_html(v):
+        return ui.welcome(
         f"“If I had put {ui.money(invested, sym)} into a mix of Korean and US stocks in {start_d:%B %Y}, "
         "what would I have today, and how bumpy was the ride?”",
-        f"{ui.money(invested, sym)} → {ui.money(end_value, sym)}",
+        f"{ui.money(invested, sym)} → {ui.money(v, sym)}",
         f"The {bench_name} turned the same {ui.money(invested, sym)} into {ui.money(bench_value, sym)}. "
         f"Worst fall along the way: {abs(kp['Max drawdown']):.0%}.",
         ["Pick stocks in the side menu, or tap <b>Korea only</b> / <b>USA only</b>.",
          "Choose how to split the money: <b>Equal</b>, <b>Calm</b> (more in steadier stocks) or <b>Custom</b>.",
          "Use the tabs above each question: which stocks won, how bumpy it was, why mixing helps.",
-         "Hover any card or chart for exact numbers."]), unsafe_allow_html=True)
+         "Hover any card or chart for exact numbers."])
+
+    welcome_ph = st.empty()
 
     money_diff = end_value - bench_value
-    cards = [
-        ui.kpi_card(f"{ui.money(invested, sym)} invested became", ui.money(end_value, sym),
+    def money_card(v):
+        return ui.kpi_card(f"{ui.money(invested, sym)} invested became", ui.money(v, sym),
                     vs(money_diff, text=("+" if money_diff >= 0 else "−") + ui.money(abs(money_diff), sym)),
                     accent=ui.BLUE, icon_name="savings",
                     tooltip=f"Exact: {ui.money(end_value, sym, compact=False)}. Benchmark: "
-                            f"{ui.money(bench_value, sym, compact=False)}"),
+                            f"{ui.money(bench_value, sym, compact=False)}")
+
+    cards = [
+        money_card(end_value),
         ui.kpi_card("Total return", ui.pct(total_p, sign=True), vs((total_p - total_b) * 100, fmt="{:+.0f} pts"),
                     accent=ui.BLUE, icon_name="trending_up", tooltip="Gain over the whole period"),
         ui.kpi_card("Annual return (CAGR)", ui.pct(kp["Annual return"]),
@@ -436,7 +497,28 @@ if active_tab == "Overview":
                     vs((kp["Max drawdown"] - kb["Max drawdown"]) * 100), accent=ui.AMBER, icon_name="trending_down",
                     tooltip="Max drawdown: the biggest drop from a high point to the next low")
     ]
-    st.markdown(f'<div class="kpi-grid">{"".join(cards)}</div>', unsafe_allow_html=True)
+    kpi_ph = st.empty()
+
+    def paint(v, still=False):
+        # still=True switches off the entrance animation so the cards don't re-animate on every count frame
+        wrap = ' class="pp-still"' if still else ""
+        welcome_ph.markdown(f"<div{wrap}>{welcome_html(v)}</div>", unsafe_allow_html=True)
+        kpi_ph.markdown(f'<div{wrap}><div class="kpi-grid">{"".join([money_card(v)] + cards[1:])}</div></div>',
+                        unsafe_allow_html=True)
+
+    # Motion: on the first visit the headline number counts up from the amount invested
+    # to the final value (about 0.8 s, ease-out). Later reruns show the final number at once.
+    if not st.session_state.get("counted_up"):
+        st.session_state["counted_up"] = True
+        import time
+        steps = 28
+        for k in range(steps):
+            ease = 1 - (1 - k / steps) ** 3
+            paint(invested + (end_value - invested) * ease, still=True)
+            time.sleep(0.028)
+        paint(end_value, still=True)
+    else:
+        paint(end_value)
     st.caption(f"{len(r)} trading days. Badges compare the portfolio with the {bench_name}: "
                f"{conv_name.split('(')[1].split(' =')[0]} means better (for volatility, lower is better). Hover a card for details.")
 
@@ -465,6 +547,26 @@ if active_tab == "Overview":
                  dict(count=1, label="1Y", step="year", stepmode="backward"),
                  dict(step="all", label="All")],
     ))
+    # Motion: a Play button redraws the race from day one (one frame every ~2 weeks of trading).
+    # Frames use one point per two trading weeks (light to send); the last frame restores the full daily lines.
+    wk_p, wk_b = (invested * g_port).iloc[::10], (invested * g_bench).iloc[::10]
+    n = len(wk_p)
+    cuts = list(range(4, n, 4))
+    y_all = pd.concat([invested * g_port, invested * g_bench])
+    fig.frames = [go.Frame(data=[go.Scatter(x=wk_b.index[:c], y=wk_b.iloc[:c]),
+                                 go.Scatter(x=wk_p.index[:c], y=wk_p.iloc[:c])],
+                           traces=[0, 1], name=str(c)) for c in cuts] + [
+                  go.Frame(data=[go.Scatter(x=g_bench.index, y=invested * g_bench),
+                                 go.Scatter(x=g_port.index, y=invested * g_port)], traces=[0, 1], name="end")]
+    fig.update_xaxes(range=[g_port.index[0], g_port.index[-1]])
+    fig.update_yaxes(range=[y_all.min() * 0.92, y_all.max() * 1.06])
+    fig.update_layout(updatemenus=[dict(
+        type="buttons", showactive=False, x=1, xanchor="right", y=-0.12, yanchor="top", direction="left",
+        pad=dict(t=0, r=0), bgcolor="#ffffff", bordercolor="#d1d5db", font=dict(size=12, color=ui.INK),
+        buttons=[dict(label="▶ Play the 5 years", method="animate",
+                      args=[None, dict(frame=dict(duration=100, redraw=False), transition=dict(duration=0),
+                                       fromcurrent=False, mode="immediate")])])])
+    fig.update_layout(margin=dict(b=64))
     show_chart(fig)
     takeaway(f"your portfolio ended at <b>{ui.money(end_value, sym)}</b>, "
              f"{'above' if end_value >= bench_value else 'below'} the {bench_name} at {ui.money(bench_value, sym)}.")
@@ -649,9 +751,11 @@ elif active_tab == "Stocks":
         vertical_spacing=0.14 if nrow > 1 else 0.2, horizontal_spacing=0.07)
     for i, t in enumerate(show):
         rr_, cc_ = i // ncol + 1, i % ncol + 1
-        fig.add_trace(go.Scatter(x=g_port.index, y=invested * g_port, line=dict(color=ui.BLUE, width=1.2, dash="dot"),
+        # small multiples: every 3rd trading day is plenty for a mini chart and is 3x lighter to load
+        fig.add_trace(go.Scatter(x=g_port.index[::3], y=invested * g_port.iloc[::3], line=dict(color=ui.BLUE, width=1.2, dash="dot"),
                                  name="Portfolio", showlegend=False, hovertemplate=money_fmt), rr_, cc_)
-        fig.add_trace(go.Scatter(x=rs.index, y=invested * A.growth_of(rs[t]), name=A.name(t), showlegend=False,
+        g_t = A.growth_of(rs[t])
+        fig.add_trace(go.Scatter(x=g_t.index[::3], y=invested * g_t.iloc[::3], name=A.name(t), showlegend=False,
                                  line=dict(color=ui.MARKET_COLOR[MARKET[t]], width=2.2), hovertemplate=money_fmt),
                       rr_, cc_)
     fig.update_annotations(font=dict(size=12, color=ui.INK))

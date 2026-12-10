@@ -344,6 +344,17 @@ div[data-testid="stPopoverBody"] button[kind="secondary"] {
 @media (max-width: 460px) {
   .kpi-grid, .kpi-grid-4 { grid-template-columns: 1fr; }
 }
+/* --- Motion: gentle entrance + hover lift (switched off for reduced-motion users) --- */
+@keyframes pp-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.welcome .w, .kpi, .insights, .chips .chip, .gcard, .mh-tile { animation: pp-rise .5s cubic-bezier(.2,.7,.2,1) both; }
+.welcome .w:nth-child(2) { animation-delay: .08s; } .welcome .w:nth-child(3) { animation-delay: .16s; }
+.kpi:nth-child(2) { animation-delay: .06s; } .kpi:nth-child(3) { animation-delay: .12s; }
+.kpi:nth-child(4) { animation-delay: .18s; } .kpi:nth-child(5) { animation-delay: .24s; } .kpi:nth-child(6) { animation-delay: .30s; }
+.insights { animation-delay: .34s; }
+.kpi, .welcome .w, .gcard { transition: transform .18s ease, box-shadow .18s ease; }
+.kpi:hover, .welcome .w:hover, .gcard:hover { transform: translateY(-3px); box-shadow: 0 8px 22px rgba(17,24,39,.08); }
+.pp-still * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 """
 
