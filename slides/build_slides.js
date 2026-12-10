@@ -101,7 +101,7 @@ const imgSize = (f) => { const b = fs.readFileSync(f); return { w: b.readUInt32B
     const s = pres.addSlide();
     s.background = { color: BG };
     page++;
-    if (page > 1) s.addText(String(page <= 13 ? page : "B" + (page - 13)), { x: 12.45, y: 6.95, w: 0.6, h: 0.35, fontFace: HF, fontSize: 11, color: MUTED, align: "right" });
+    if (page > 1) s.addText(String(page <= 14 ? page : "B" + (page - 14)), { x: 12.45, y: 6.95, w: 0.6, h: 0.35, fontFace: HF, fontSize: 11, color: MUTED, align: "right" });
     if (notes) s.addNotes(notes);
     return s;
   }
@@ -131,6 +131,32 @@ const imgSize = (f) => { const b = fs.readFileSync(f); return { w: b.readUInt32B
     txt(s, "Team 6 · Python Panthers", { x: 8.48, y: 4.42, w: 4.2, h: 0.36, fontFace: HF, fontSize: 16 });
     txt(s, "Qodiriy Aqlliev · Diyorbek Davlatov · Saidakhror Saidkamolov", { x: 5.0, y: 5.15, w: 7.9, h: 0.36, fontSize: 15, color: MUTED });
     txt(s, "Programming for Data Analysis · Instructor Otabek Juraev", { x: 5.0, y: 5.55, w: 7.9, h: 0.36, fontSize: 15, color: MUTED });
+  }
+
+
+  // ---------- 2 Our Team ----------
+  {
+    const s = newSlide("QODIRIY (0:10)\nThis is our team: I'm Qodiriy, the team leader, with Diyorbek and Saidakhror.");
+    await titleBox(s, "Our Team", 4.2);
+    const team = [
+      { n: "Qodiriy Aqlliev", id: "25200695", ph: "ph_qodiriy.jpg", lead: true },
+      { n: "Diyorbek Davlatov", id: "26200769", ph: "ph_diyorbek.jpg" },
+      { n: "Saidakhror Saidkamolov", id: "26200274", ph: "ph_saidakhror.jpg" },
+    ];
+    const cw = 3.7, ch = 4.95, gap = 0.42, x0 = (13.333 - 3 * cw - 2 * gap) / 2, y0 = 1.45;
+    for (let i = 0; i < 3; i++) {
+      const m = team[i], x = x0 + i * (cw + gap), pd = 2.3, px = x + (cw - pd) / 2;
+      s.addImage({ data: await sketchBox(cw, ch, { r: 16 }), x, y: y0, w: cw, h: ch });
+      s.addImage({ path: m.ph, x: px, y: y0 + 0.3, w: pd, h: pd });
+      s.addImage({ data: await sketchBox(pd + 0.1, pd + 0.1, { r: 6, sw: 3 }), x: px - 0.05, y: y0 + 0.25, w: pd + 0.1, h: pd + 0.1 });
+      const tw = 2.2, tx = x + (cw - tw) / 2, ty = y0 + 2.85;
+      s.addImage({ data: await sketchBox(tw, 0.4, { r: 8, sw: 2.6, fill: m.lead ? OR : "none" }), x: tx, y: ty, w: tw, h: 0.4 });
+      s.addText(m.lead ? "TEAM LEADER" : "TEAM MEMBER", { x: tx, y: ty, w: tw, h: 0.4, fontFace: HF, fontSize: 12, color: m.lead ? "FFFFFF" : INK, charSpacing: 2, align: "center", valign: "middle", margin: 0 });
+      txt(s, m.n, { x: x + 0.2, y: y0 + 3.4, w: cw - 0.4, h: 0.45, fontFace: HF, fontSize: 17, align: "center", valign: "middle", fit: "shrink" });
+      s.addShape(pres.shapes.LINE, { x: x + 0.45, y: y0 + 3.98, w: cw - 0.9, h: 0, line: { color: GREY, width: 1.25 } });
+      txt(s, "Student ID", { x: x + 0.2, y: y0 + 4.08, w: cw - 0.4, h: 0.3, fontSize: 12, color: MUTED, align: "center" });
+      txt(s, m.id, { x: x + 0.2, y: y0 + 4.38, w: cw - 0.4, h: 0.42, fontFace: HF, fontSize: 20, color: m.lead ? OR : INK, align: "center" });
+    }
   }
 
   // ---------- 2 Question ----------
