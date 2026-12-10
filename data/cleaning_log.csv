@@ -1,0 +1,9 @@
+step,reason,rows before,rows after
+Fix dtypes and sort by date,CSV stores text; we need dates and float prices in order,1296,1296
+Remove duplicate dates,a date appearing twice would double-count a return,1296,1296
+Zero/negative prices -> NaN (0 cells),"a price can never be <= 0, so it is a data error",1296,1296
+Drop rows with no prices at all,dates with no trading anywhere carry no information,1296,1296
+Drop incomplete last row(s),the latest day was missing US prices (market not closed yet),1296,1295
+Forward-fill gaps of <=5 days (619 cells),KR and US holidays differ; a closed market keeps its last price,1295,1295
+Drop remaining NaN rows,every return needs a price for all tickers on both days,1295,1295
+Flag daily moves > 25% (3 found),"could be data errors; the home index moved strongly the same day, so we keep them",1295,1295

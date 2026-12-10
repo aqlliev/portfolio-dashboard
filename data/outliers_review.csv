@@ -1,0 +1,4 @@
+date,ticker,daily return,home index move,decision
+2026-07-31,000660.KS,0.2995462234767807,0.17911493328465844,keep: home index also moved >3% that day (market-wide event)
+2026-07-31,005930.KS,0.2681160021268223,0.17911493328465844,keep: home index also moved >3% that day (market-wide event)
+2026-11-23,NVDA,0.3148251784973235,0.04728818180899608,keep: home index also moved >3% that day (market-wide event)

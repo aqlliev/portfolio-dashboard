@@ -52,12 +52,16 @@ cd slides && npm install pptxgenjs sharp && node build_slides.js
 | `app/streamlit_app.py` | Portfolio Dashboard: collapsible sidebar controls, live Market Heatmap popover (Yahoo Finance 1-day quotes), currency switch ($/₩/local), quick picks, benchmark, period buttons, weighting rule, KPI cards, key insights, stock cards, scorecard, yearly heatmap, risk, diversification, beta, glossary, CSV download |
 | `app/ui.py` | Dashboard look and feel: colour palette (chosen by job, colour-blind checked), CSS, cards, chart style |
 | `build_docs.py` | Builds `report/report.pdf` (and `report.md`) with every number computed from the data |
-| `data/prices.csv` | Cached daily adjusted close prices (232 KB) |
-| `data/fx_usdkrw.csv` | Daily USD/KRW rate (Yahoo `KRW=X`), used by the dashboard's currency switch |
+| `data/prices.csv` | Raw daily adjusted close prices from Yahoo Finance (232 KB) |
+| `data/fx_usdkrw.csv` | Raw daily USD/KRW rate (Yahoo `KRW=X`), used for the currency conversion |
+| `data/prices_clean.csv` / `prices_clean_usd.csv` / `returns_clean_usd.csv` | Cleaned prices (local currency and US dollars) and the daily US-dollar returns every result uses |
+| `data/cleaning_log.csv` / `outliers_review.csv` | The 8 cleaning steps (rows before/after) and the 3 outliers we reviewed |
+| `data/CLEANING_REPORT.md` | How and why we cleaned the data, step by step |
+| `export_clean_data.py` | Rebuilds every cleaned file in `data/` from the raw CSVs |
 | `report/` | `report.pdf` (6 pages), `report.md`, `figures/` (charts saved by the notebook + a dashboard screenshot) |
 | `slides/` | `slides.pptx` (13 slides + 3 backup, presenter script in the speaker notes), `slides.pdf`, and the scripts that build them: `export_slide_data.py` (numbers), `build_slides.js` (deck) and the hand-drawn figures (`fig_*.png`, `qr.png`) |
 | `assets/fonts/` | Inter font used by the PDF report (SIL Open Font License) |
-| `ai_log.md` / `ai_log.pdf` | AI-use log: 10 key prompts, what we kept or changed, and the AI errors we caught |
+| `ai_log.md` / `ai_log.pdf` | AI-use log: 12 key prompts, what we kept or changed, and the AI errors we caught |
 | `contribution_sheet.md` / `contribution_sheet.pdf` | Who did what, signed by all three members |
 | `tests/test_analysis.py` | Unit tests for `analysis.py` (drawdown, Sortino downside deviation, Carino attribution, FX conversion, beta, cleaning, live quotes) and `app/ui.py` |
 | `requirements.txt` / `requirements-dev.txt` | Libraries for the app / extra libraries for the notebook and the PDF builder |
